@@ -44,7 +44,7 @@ export type ChatConfig = {
   whatsappNumber: string;
   /** Turns a site path (e.g. "/images/x.webp") into a usable URL. */
   asset: (path: string) => string;
-  addToCart: (variantId: string, quantity: number) => void;
+  addToCart: (variantId: string, quantity: number) => boolean | void;
   navigate: (href: string) => void;
   lookupOrder: (orderNumber: string, email: string) => Promise<{ ok: true; order: ChatOrder } | { ok: false; error: string }>;
 };
@@ -483,7 +483,10 @@ export function mountChatbot(host: HTMLElement, cfg: ChatConfig) {
     );
     add.addEventListener("click", () => {
       if (variant.stock <= 0) return;
-      cfg.addToCart(variant.id, qty);
+      if (cfg.addToCart(variant.id, qty) === false) {
+        bot(`<p>Please log in first to add items to your cart.</p>`);
+        return;
+      }
       bot(`<p>Added <strong>${qty} × ${esc(p.shortName)} (${esc(variant.label)})</strong> to your cart.</p>`);
       backChips([
         { label: "View cart", run: () => cfg.navigate("/cart") },

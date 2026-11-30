@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Heart, Loader2, LogIn, LogOut, PackageSearch, Pencil, ShoppingCart, UserPlus } from "lucide-react";
 import { site } from "@storefront/_lib/site";
 import { signOutCustomer, updateProfile, useCustomer, type CustomerProfile } from "@storefront/_lib/customer-auth";
+import { toast } from "@storefront/_components/ui/Toaster";
 import { OrderHistory } from "./OrderHistory";
 import { useSignInDialog } from "./SignInDialogProvider";
 
@@ -57,7 +58,10 @@ function ProfileCard({ profile }: { profile: CustomerProfile }) {
           )}
           <button
             type="button"
-            onClick={() => void signOutCustomer()}
+            onClick={async () => {
+              await signOutCustomer();
+              toast.info("You have been signed out.");
+            }}
             className="inline-flex min-h-11 items-center gap-2 rounded-md border border-forest-800 px-4 text-sm font-semibold text-forest-800 hover:bg-forest-800 hover:text-white"
           >
             <LogOut className="h-4 w-4" aria-hidden /> Sign out
@@ -78,8 +82,11 @@ function ProfileCard({ profile }: { profile: CustomerProfile }) {
               await updateProfile(profile.id, { name });
               setEditing(false);
               setMsg({ kind: "ok", text: "Your details are saved." });
+              toast.success("Profile updated successfully.");
             } catch {
-              setMsg({ kind: "err", text: "We couldn't save your details. Please try again." });
+              const errMsg = "We couldn't save your details. Please try again.";
+              setMsg({ kind: "err", text: errMsg });
+              toast.error(errMsg);
             } finally {
               setSaving(false);
             }

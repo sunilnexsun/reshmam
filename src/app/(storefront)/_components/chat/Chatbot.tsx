@@ -49,7 +49,7 @@ export function Chatbot() {
       asset: (path) => path,
       addToCart: (variantId, quantity) => {
         const product = products.find((p) => p.variants.some((v) => v.id === variantId));
-        if (product) addToCart(product, variantId, quantity);
+        return product ? addToCart(product, variantId, quantity) : false;
       },
       navigate: (href) => routerRef.current.push(href),
       lookupOrder: async (orderNumber, email) => {

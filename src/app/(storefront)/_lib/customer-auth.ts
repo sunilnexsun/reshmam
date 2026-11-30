@@ -37,11 +37,14 @@ const MESSAGES: Record<string, string> = {
   "auth/user-not-found": WRONG_LOGIN,
   "auth/invalid-email": WRONG_LOGIN,
   "auth/email-already-in-use": "That email already has an account. Try logging in instead.",
+  "auth/missing-email": "Please enter your email address.",
+  "auth/operation-not-allowed": "Email/password sign-in is currently disabled. Please contact support.",
   "auth/weak-password": `Choose a stronger password of at least ${MIN_PASSWORD_LENGTH} characters.`,
   "auth/password-does-not-meet-requirements": `Choose a stronger password of at least ${MIN_PASSWORD_LENGTH} characters.`,
   "auth/user-disabled": "This account has been turned off. Please contact us for help.",
   "auth/too-many-requests": "Too many attempts. Please wait a few minutes and try again.",
   "auth/network-request-failed": "You seem to be offline. Check your connection and try again.",
+  "permission-denied": "Unable to save your profile right now. Please try again.",
 };
 
 /** What to show a customer for a Firebase Auth error code. */
@@ -99,7 +102,20 @@ export async function createAccount({ name, email, phone, password }: { name: st
 }
 
 export async function logIn(email: string, password: string): Promise<void> {
-  await signInWithEmailAndPassword(customerAuth, email, password);
+  const { user } = await signInWithEmailAndPassword(customerAuth, email, password);
+  // Ensure a Firestore customers/{uid} doc exists if the Auth user was created externally.
+  try {
+    const snap = await getDoc(profileRef(user.uid));
+    if (snap && !snap.exists()) {
+      await createProfile(user.uid, {
+        name: user.displayName || email.split("@")[0] || "Customer",
+        email: user.email || email,
+        phone: user.phoneNumber || "",
+      });
+    }
+  } catch {
+    // Non-blocking profile sync on login.
+  }
 }
 
 /** Emails a password-reset link. */

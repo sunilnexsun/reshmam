@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState } from 
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Heart, Loader2, Lock, Mail, Package, Phone, ShoppingCart, User, X } from "lucide-react";
 import { authErrorMessage, createAccount, logIn, sendPasswordReset } from "@storefront/_lib/customer-auth";
 import { MIN_PASSWORD_LENGTH } from "@storefront/_lib/account-identity";
+import { toast, Toaster } from "@storefront/_components/ui/Toaster";
 import { initialSignInState, signInReducer, type Mode, type Request, type SignInEvent } from "./sign-in-machine";
 
 const FEATURES = [
@@ -167,17 +168,29 @@ export function SignInDialog({ initialMode, onClose }: { initialMode: Mode; onCl
     const next = signInReducer(stateRef.current, event);
     stateRef.current = next;
     dispatch(event);
+    if (next.error && !next.pending) {
+      toast.error(next.error);
+    }
     if (next.pending && next.request) void run(next.request);
   };
 
   async function run(request: Request) {
     try {
-      if (request.kind === "create") await createAccount(request);
-      else if (request.kind === "login") await logIn(request.email, request.password);
-      else await sendPasswordReset(request.email);
+      if (request.kind === "create") {
+        await createAccount(request);
+        toast.success("Account created successfully! Welcome to Reshmam.");
+      } else if (request.kind === "login") {
+        await logIn(request.email, request.password);
+        toast.success("Logged in successfully! Welcome back.");
+      } else {
+        await sendPasswordReset(request.email);
+        toast.success(`Password reset link sent to ${request.email}.`);
+      }
       dispatch({ type: "SUCCEEDED" });
     } catch (e) {
-      dispatch({ type: "ERROR", message: authErrorMessage(errorCode(e)) });
+      const msg = authErrorMessage(errorCode(e));
+      toast.error(msg);
+      dispatch({ type: "ERROR", message: msg });
     }
   }
 
@@ -225,11 +238,20 @@ export function SignInDialog({ initialMode, onClose }: { initialMode: Mode; onCl
           Check Your Email
         </h2>
         <p className="mt-3 text-ink">
-          If there&apos;s an account for that email, we&apos;ve sent a link to choose a new password.
+          If there&apos;s an account for <strong>{state.email}</strong>, we&apos;ve sent a link to choose a new password.
         </p>
-        <div className="mt-8 w-full">
+        <div className="mt-8 grid w-full gap-3">
           <button type="button" className={primaryBtn} onClick={() => send({ type: "SWITCH_MODE", mode: "login" })} autoFocus>
             Back to Log In <ArrowRight className="h-4 w-4" aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-ink/25 bg-white text-sm font-semibold text-ink hover:border-forest-800"
+            onClick={() => {
+              send({ type: "SWITCH_MODE", mode: "forgot" });
+            }}
+          >
+            Didn&apos;t receive it? Send again
           </button>
         </div>
       </div>
@@ -369,6 +391,7 @@ export function SignInDialog({ initialMode, onClose }: { initialMode: Mode; onCl
           <div className="my-auto w-full py-2">{body}</div>
         </div>
       </div>
+      <Toaster inDialog />
     </dialog>
   );
 }

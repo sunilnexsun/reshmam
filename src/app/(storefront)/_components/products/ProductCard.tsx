@@ -11,6 +11,8 @@ import { formatINR } from "@storefront/_lib/pricing";
 import { cart, useWishlist, wishlist } from "@storefront/_lib/store";
 import { useLiveProduct } from "@storefront/_lib/live-catalogue";
 import { toast } from "@storefront/_components/ui/Toaster";
+import { customerAuth } from "@storefront/_lib/customer-firebase";
+import { openSignInDialog } from "@storefront/_components/account/SignInDialogProvider";
 import { cn } from "@storefront/_components/ui/primitives";
 
 export function VariantSelector({
@@ -105,6 +107,11 @@ export function WishlistButton({
           : `Add ${product.shortName} to wishlist`
       }
       onClick={() => {
+        if (!customerAuth.currentUser) {
+          toast.error("Please log in to save items to your wishlist.");
+          openSignInDialog("login");
+          return;
+        }
         wishlist.toggle(product.slug);
         toast(
           saved ? "Removed from wishlist" : "Saved to wishlist",
@@ -121,14 +128,20 @@ export function WishlistButton({
   );
 }
 
-export function addToCart(product: Product, variantId: string, quantity = 1) {
+export function addToCart(product: Product, variantId: string, quantity = 1): boolean {
+  if (!customerAuth.currentUser) {
+    toast.error("Please log in to add items to your cart.");
+    openSignInDialog("login");
+    return false;
+  }
   const v = product.variants.find((x) => x.id === variantId);
-  if (!v || v.stock <= 0) return;
+  if (!v || v.stock <= 0) return false;
   cart.add(variantId, quantity);
   toast(`${product.shortName} (${v.label}) added to cart`, {
     href: "/cart",
     label: "View cart",
   });
+  return true;
 }
 
 export function ProductCard({

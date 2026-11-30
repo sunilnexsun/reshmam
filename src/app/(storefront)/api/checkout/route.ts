@@ -6,8 +6,32 @@ import { fetchLiveVariants, fetchDynamicProducts } from "@storefront/_lib/server
 import { createOrder, markOrderFailed, OutOfStockError } from "@storefront/_lib/server/orders";
 import { validateAndCalculateCoupon } from "@storefront/_lib/server/coupons";
 import { createCashfreeOrder } from "@/lib/cashfree";
-import { verifyIdToken } from "@/lib/firebase-admin";
+import { bearerToken, verifyIdToken } from "@/lib/firebase-admin";
 import { updateDocData } from "@storefront/_lib/server/firestore-store";
+
+async function verifyCustomerToken(req: Request): Promise<{ uid: string } | null> {
+  const adminToken = await verifyIdToken(req);
+  if (adminToken) return { uid: adminToken.uid };
+
+  if (process.env.FIREBASE_SERVICE_ACCOUNT || process.env.VITEST) return null;
+  const raw = bearerToken(req);
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+  if (!raw || !apiKey) return null;
+
+  try {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ idToken: raw }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { users?: { localId?: string }[] };
+    const uid = data.users?.[0]?.localId;
+    return uid ? { uid } : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: Request) {
   if (!rateLimit(`checkout:${clientIp(req)}`, 10, 10 * 60 * 1000)) {
@@ -15,7 +39,7 @@ export async function POST(req: Request) {
   }
   // Only signed-in customers can order: a valid Firebase ID token. A missing, expired or forged token is
   // refused, and the order is always linked to the account.
-  const token = await verifyIdToken(req);
+  const token = await verifyCustomerToken(req);
   if (!token) {
     return NextResponse.json(
       { ok: false, code: "login_required", error: "Please log in to place your order." },

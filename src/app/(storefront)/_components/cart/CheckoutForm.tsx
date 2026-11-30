@@ -12,6 +12,7 @@ import { site } from "@storefront/_lib/site";
 import { ButtonLink, cn } from "@storefront/_components/ui/primitives";
 import { useSignInDialog } from "@storefront/_components/account/SignInDialogProvider";
 import { useCustomer } from "@storefront/_lib/customer-auth";
+import { toast } from "@storefront/_components/ui/Toaster";
 import { normalizeIndianMobile } from "@storefront/_lib/phone";
 
 type Status = { ordering: boolean; onlinePayments: boolean } | null;
@@ -182,6 +183,9 @@ export function CheckoutForm() {
     if (accountLoading) return;
     // Only customers with an account can check out: ask a signed-out visitor to log in first.
     if (!user) {
+      const msg = "Please log in to purchase products.";
+      setError(msg);
+      toast.error(msg);
       openSignIn("login");
       return;
     }

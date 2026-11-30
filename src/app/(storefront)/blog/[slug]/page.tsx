@@ -39,6 +39,34 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
   };
 }
 
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) =>
+    part.startsWith("**") && part.endsWith("**") ? (
+      <strong key={idx}>{part.slice(2, -2)}</strong>
+    ) : (
+      part
+    ),
+  );
+}
+
+function renderParagraph(text: string, postTitle: string, key: string) {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("# ")) {
+    const headingText = trimmed.slice(2).trim();
+    if (headingText.toLowerCase() === postTitle.trim().toLowerCase()) return null;
+    return <h2 key={key}>{renderInlineBold(headingText)}</h2>;
+  }
+  if (trimmed.startsWith("## ")) {
+    return <h2 key={key}>{renderInlineBold(trimmed.slice(3).trim())}</h2>;
+  }
+  if (trimmed.startsWith("### ")) {
+    return <h3 key={key}>{renderInlineBold(trimmed.slice(4).trim())}</h3>;
+  }
+  return <p key={key}>{renderInlineBold(trimmed)}</p>;
+}
+
 export default async function BlogArticle({ params }: PageProps<"/blog/[slug]">) {
   const { slug } = await params;
   const [post, allPosts] = await Promise.all([
@@ -103,7 +131,7 @@ export default async function BlogArticle({ params }: PageProps<"/blog/[slug]">)
               {post.body.map((block, i) => (
                 <section key={i}>
                   {block.heading && <h2>{block.heading}</h2>}
-                  {block.paragraphs?.map((p) => <p key={p}>{p}</p>)}
+                  {block.paragraphs?.map((p, idx) => renderParagraph(p, post.title, `${i}-p-${idx}`))}
                   {block.list && (
                     <ul>
                       {block.list.map((li) => (

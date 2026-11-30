@@ -9,6 +9,9 @@ import { formatINR, shippingFee } from "@storefront/_lib/pricing";
 import { site } from "@storefront/_lib/site";
 import { variantImage } from "@storefront/_lib/products";
 import { ButtonLink } from "@storefront/_components/ui/primitives";
+import { toast } from "@storefront/_components/ui/Toaster";
+import { useCustomer } from "@storefront/_lib/customer-auth";
+import { useSignInDialog } from "@storefront/_components/account/SignInDialogProvider";
 
 export function OrderSummary({
   subtotal,
@@ -64,6 +67,32 @@ export function OrderSummary({
 
 export function CartView() {
   const { lines, subtotal } = useCartLines();
+  const { user, loading } = useCustomer();
+  const { open: openSignIn } = useSignInDialog();
+
+  if (!loading && !user && !lines.length) {
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-dashed border-beige-300 bg-white/70 p-10 text-center">
+        <ShoppingBag className="mx-auto h-12 w-12 text-leaf-600" aria-hidden />
+        <h2 className="mt-4 font-serif text-2xl font-bold text-forest-800">Log in to view your cart</h2>
+        <p className="mt-2 text-ink-soft">
+          Sign in to your Reshmam account to add products and sync your cart across devices.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => openSignIn("login")}
+            className="inline-flex min-h-12 items-center justify-center rounded-md bg-forest-800 px-6 font-semibold text-white hover:bg-forest-950"
+          >
+            Log In / Sign Up
+          </button>
+          <ButtonLink href="/products" variant="outline">
+            Shop Our Oils
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
 
   if (!lines.length) {
     return (
@@ -149,9 +178,22 @@ export function CartView() {
         </div>
       </div>
       <OrderSummary subtotal={subtotal}>
-        <ButtonLink href="/checkout" className="mt-5 w-full">
-          Proceed to Checkout
-        </ButtonLink>
+        {!loading && !user ? (
+          <button
+            type="button"
+            onClick={() => {
+              toast.error("Please log in to purchase products.");
+              openSignIn("login");
+            }}
+            className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-md bg-forest-800 px-6 font-semibold text-white hover:bg-forest-950"
+          >
+            Log In to Checkout
+          </button>
+        ) : (
+          <ButtonLink href="/checkout" className="mt-5 w-full">
+            Proceed to Checkout
+          </ButtonLink>
+        )}
       </OrderSummary>
     </div>
   );
