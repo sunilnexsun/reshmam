@@ -74,9 +74,12 @@ const COLLECTION_MODULE: Record<string, Module> = {
   branches: "branches",
   orders: "orders",
   customers: "customers",
+  enquiry: "customers",
   coupons: "marketing",
   campaigns: "marketing",
   banners: "marketing",
+  storyVideos: "marketing",
+  marketplaces: "marketing",
   blogs: "marketing",
   testimonials: "marketing",
 };

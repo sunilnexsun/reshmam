@@ -23,6 +23,7 @@ function query(table: string) {
 const db = { from: vi.fn((table: string) => query(table)), rpc: vi.fn(), auth: { getUser: vi.fn() } };
 const config = {
   db: db as unknown,
+  firestoreOk: true,
   rzp: { keyId: "rzp_test_key", keySecret: "secret", webhookSecret: "whsec" } as unknown,
   cf: null as unknown,
 };
@@ -50,7 +51,10 @@ vi.mock("@/lib/firebase-admin", () => {
   const docRef = (col: string, id: string) => ({
     get: async () => snap(col === "orders" ? store.orders.find((o) => o.id === id) : undefined, id),
     update: async (value: unknown) => void store.updates.push({ path: `${col}/${id}`, value }),
-    set: async (value: unknown) => void store.updates.push({ path: `${col}/${id}`, value }),
+    set: async (value: unknown) => {
+      if (!config.firestoreOk) throw new Error("Firestore unavailable");
+      store.updates.push({ path: `${col}/${id}`, value });
+    },
   });
   return {
     adminDb: () => ({ collection: (col: string) => ({ ...query([]), doc: (id: string) => docRef(col, id) }) }),
@@ -106,6 +110,7 @@ beforeEach(() => {
   filters.length = 0;
   vi.clearAllMocks();
   config.db = db;
+  config.firestoreOk = true;
   config.rzp = { keyId: "rzp_test_key", keySecret: "secret", webhookSecret: "whsec" };
   config.cf = null;
   store.orders.length = 0;
@@ -208,14 +213,46 @@ describe("POST /api/contact", () => {
       expect(res.status).toBe(200);
     }
     expect(writes).toHaveLength(0);
+    expect(store.updates).toHaveLength(0);
   });
-  it("stores a real enquiry", async () => {
+  it("stores a real enquiry in Firestore enquiry collection (and Supabase when configured)", async () => {
     results.contact_enquiries = { data: null, error: null };
-    expect((await contact(post(enquiry()))).status).toBe(200);
+    const res = await contact(post(enquiry()));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toMatchObject({ ok: true, id: expect.stringMatching(/^enq_/) });
+    expect(store.updates).toContainEqual({
+      path: expect.stringMatching(/^enquiry\/enq_/),
+      value: expect.objectContaining({
+        name: "Test Person",
+        email: "t@example.com",
+        subject: "general",
+        subjectLabel: "General Enquiry",
+        status: "New",
+        source: "website",
+      }),
+    });
     expect(writes).toEqual([expect.objectContaining({ table: "contact_enquiries", op: "insert" })]);
+  });
+  it("stores a bulk enquiry with business details in Firestore even without Supabase", async () => {
+    config.db = null;
+    const res = await contact(post(enquiry({ subject: "bulk-orders", businessName: "Fresh Mart", quantity: "200 L" })));
+    expect(res.status).toBe(200);
+    expect(store.updates).toContainEqual({
+      path: expect.stringMatching(/^enquiry\/enq_/),
+      value: expect.objectContaining({
+        subject: "bulk-orders",
+        subjectLabel: "Bulk Orders",
+        isBulk: true,
+        businessName: "Fresh Mart",
+        quantity: "200 L",
+        status: "New",
+      }),
+    });
   });
   it("says honestly when nothing is connected", async () => {
     config.db = null;
+    config.firestoreOk = false;
     const res = await contact(post(enquiry()));
     expect(res.status).toBe(503);
   });

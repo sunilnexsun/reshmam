@@ -1,7 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app'
 import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, initializeFirestore, getFirestore, doc, setDoc, collection, onSnapshot, deleteDoc } from 'firebase/firestore'
-import { connectStorageEmulator, getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage'
+import { connectStorageEmulator, getStorage, ref, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage'
 
 export const firebaseConfig = {
   apiKey: "AIzaSyDWfC3Z-5nYzmDKIoLRwRCAkCQhIKQH8LI",
@@ -104,6 +104,71 @@ export async function uploadProductImage(file, { pathPrefix = 'products', maxSiz
   const snapshot = await uploadBytes(storageRef, file, metadata)
   const downloadUrl = await getDownloadURL(snapshot.ref)
   return downloadUrl
+}
+
+const ALLOWED_VIDEO_TYPES = new Set(['video/mp4', 'video/webm'])
+
+/**
+ * Validates and uploads an MP4/WebM video file to Firebase Storage with progress updates.
+ * Uses direct Firebase Storage resumable upload first (supports large videos up to 50 MB),
+ * falling back to /api/admin/upload when <= 4.5 MB if client rules are unavailable.
+ */
+export async function uploadVideoFile(file, { pathPrefix = 'storyVideos', maxSizeMB = 50, onProgress } = {}) {
+  if (!file) throw new Error('No video file provided.')
+  const nameLower = (file.name || '').toLowerCase()
+  const mime = file.type || (nameLower.endsWith('.webm') ? 'video/webm' : nameLower.endsWith('.mp4') ? 'video/mp4' : '')
+  if (!ALLOWED_VIDEO_TYPES.has(mime)) {
+    throw new Error('Please select a valid video file (MP4 or WebM).')
+  }
+
+  const maxSizeBytes = maxSizeMB * 1024 * 1024
+  if (file.size > maxSizeBytes) {
+    throw new Error(`Video "${file.name}" exceeds the ${maxSizeMB} MB size limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`)
+  }
+
+  const cleanName = (file.name || 'video.mp4').replace(/[^a-zA-Z0-9._-]/g, '_')
+  const fullPath = `${pathPrefix}/${Date.now()}_${Math.random().toString(36).substring(2, 8)}_${cleanName}`
+  const storageRef = ref(storage, fullPath)
+  const metadata = {
+    contentType: mime,
+    customMetadata: { uploadedAt: new Date().toISOString() },
+  }
+
+  try {
+    const task = uploadBytesResumable(storageRef, file, metadata)
+    const snapshot = await new Promise((resolve, reject) => {
+      task.on(
+        'state_changed',
+        (snap) => {
+          if (snap.totalBytes > 0) {
+            onProgress?.(Math.min(99, Math.round((snap.bytesTransferred / snap.totalBytes) * 100)))
+          }
+        },
+        reject,
+        () => resolve(task.snapshot),
+      )
+    })
+    onProgress?.(100)
+    return await getDownloadURL(snapshot.ref)
+  } catch (storageErr) {
+    if (isBrowserRuntime() && !demoMode && file.size <= 4.5 * 1024 * 1024) {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('pathPrefix', pathPrefix)
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        headers: await authHeader(),
+        body: formData,
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.ok && json.url) {
+        onProgress?.(100)
+        return json.url
+      }
+      throw new Error(json.error || storageErr?.message || 'Video upload failed.')
+    }
+    throw new Error(storageErr?.message || 'Could not upload video to Firebase Storage.')
+  }
 }
 
 /**

@@ -96,6 +96,16 @@ service cloud.firestore {
       allow write: if canManage('marketing');
     }
 
+    match /storyVideos/{id} {
+      allow read: if true;
+      allow write: if canManage('marketing');
+    }
+
+    match /marketplaces/{id} {
+      allow read: if true;
+      allow write: if canManage('marketing');
+    }
+
     match /blogs/{id} {
       allow read: if true;
       allow write: if canManage('marketing');
@@ -162,6 +172,14 @@ service cloud.firestore {
         || (isOwner() && changedOnly(['name', 'cart', 'wishlist', 'updatedAt']));
 
       allow delete: if canManage('customers');
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Enquiries: submitted from the storefront contact form (server Admin SDK); staff read/manage.
+    // ---------------------------------------------------------------------------------------------
+    match /enquiry/{id} {
+      allow read: if canView('customers');
+      allow create, update, delete: if canManage('customers');
     }
 
     // ---------------------------------------------------------------------------------------------

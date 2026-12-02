@@ -1,14 +1,15 @@
 import Image from "next/image";
 import { ShoppingBag } from "lucide-react";
 import { site } from "@storefront/_lib/site";
+import type { MarketplaceItem } from "@storefront/_lib/server/content";
 import { Container, SectionHeading } from "@storefront/_components/ui/primitives";
 
 /**
- * "Also available on" strip listing the marketplaces RESHMAM sells on (site.marketplaces).
- * Shows each store's logo (with a text label where the logo alone doesn't name the store), otherwise its name.
+ * "Also available on" strip listing the marketplaces RESHMAM sells on.
+ * Uses dynamic Firestore `marketplaces` when configured, falling back to `site.marketplaces`.
  */
-export function AvailableOn() {
-  const stores = site.marketplaces;
+export function AvailableOn({ items }: { items?: MarketplaceItem[] }) {
+  const stores: MarketplaceItem[] = items ?? site.marketplaces;
   if (stores.length === 0) return null;
   return (
     <section aria-labelledby="available-heading" className="bg-cream py-14">
@@ -20,16 +21,17 @@ export function AvailableOn() {
         />
         <ul className="mx-auto mt-8 grid max-w-4xl grid-cols-2 gap-4 sm:grid-cols-4">
           {stores.map((m) => {
-            const live = m.url && m.url !== "#";
+            const live = Boolean(m.url && m.url !== "#");
             const body = m.logo ? (
               <span className="flex flex-col items-center gap-1.5">
                 {/* Logo files are 120 px tall; 24 px (32 px from lg up), with any label stacked below. */}
                 <Image
                   src={m.logo}
                   // With a label, the image only names what the label doesn't (Swiggy + "Instamart"; JioMart's icon adds nothing).
-                  alt={m.label ? m.name.replace(m.label, "").trim() : m.name}
+                  alt={m.label ? m.name.replace(m.label, "").trim() || m.name : m.name}
                   width={m.width ?? 120}
                   height={120}
+                  unoptimized={m.logo.startsWith("data:") || m.logo.startsWith("http")}
                   className="h-6 w-auto object-contain lg:h-8"
                 />
                 {m.label && <span className="text-sm font-bold leading-none text-ink lg:text-base">{m.label}</span>}
@@ -43,7 +45,7 @@ export function AvailableOn() {
             const tile =
               "flex h-20 items-center justify-center rounded-xl border border-beige-300/80 bg-white px-4 text-center shadow-card";
             return (
-              <li key={m.name}>
+              <li key={m.id ?? m.name}>
                 {live ? (
                   <a
                     href={m.url}

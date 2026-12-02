@@ -9,13 +9,13 @@ import {
   Heart,
   HeartPulse,
   Leaf,
-  Play,
   ShieldCheck,
   Sparkles,
   Truck,
   Wheat,
 } from "lucide-react";
-import { BannerHero } from "./_components/sections/BannerHero";
+import { HeroSlider } from "./_components/sections/HeroSlider";
+import { HomeStoryPreview } from "./_components/sections/HomeStoryPreview";
 import { TrustStrip } from "./_components/sections/FeatureGrid";
 import { ProductGrid } from "./_components/products/ProductCatalog";
 import { BlogCard, Testimonials } from "./_components/sections/Misc";
@@ -24,7 +24,7 @@ import { ButtonLink, Container, Eyebrow, IconBadge, SectionHeading, LeafFlourish
 import { LeafOutline, LeafSprig } from "./_components/ui/decor";
 import { categories } from "./_lib/products";
 import { fetchDynamicProducts, fetchDynamicCategories } from "./_lib/server/catalogue";
-import { fetchDynamicBlogs, fetchDynamicTestimonials } from "./_lib/server/content";
+import { fetchDynamicBlogs, fetchDynamicHeroBanners, fetchDynamicMarketplaces, fetchDynamicStoryVideos, fetchDynamicTestimonials, type HeroSlide } from "./_lib/server/content";
 import { BilingualName } from "./_components/ui/BilingualName";
 import { formatINR } from "./_lib/pricing";
 import { site } from "./_lib/site";
@@ -33,36 +33,38 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export const instant = false;
 
+const DEFAULT_HERO_SLIDES: HeroSlide[] = [
+  {
+    id: "default-home-hero",
+    mediaType: "image",
+    image: "/images/home-banner.webp",
+    eyebrow: "Traditional | Natural | Pure",
+    title: "Tradition in Every Drop",
+    subtitle: "Pure. Natural. Chemical Free. Traditionally extracted cold-pressed oils for your family's better health and well-being.",
+    ctaLabel: "Shop Our Oils",
+    link: "/products",
+    order: 1,
+  },
+];
+
 export default async function HomePage() {
-  const [dynamicProducts, dynamicCategories, dynamicBlogs, dynamicTestimonials] = await Promise.all([
+  const [dynamicProducts, dynamicCategories, dynamicBlogs, dynamicTestimonials, dynamicHeroBanners, dynamicStoryVideos, dynamicMarketplaces] = await Promise.all([
     fetchDynamicProducts(),
     fetchDynamicCategories(),
     fetchDynamicBlogs(),
     fetchDynamicTestimonials(),
+    fetchDynamicHeroBanners(),
+    fetchDynamicStoryVideos(),
+    fetchDynamicMarketplaces(),
   ]);
 
+  const heroSlides = dynamicHeroBanners.length > 0 ? dynamicHeroBanners.slice(0, 1) : DEFAULT_HERO_SLIDES;
   const categoriesList = dynamicCategories.length > 0 ? dynamicCategories : categories;
   const featured = dynamicProducts.filter((p) => p.bestseller);
   const bestsellersList = featured.length >= 2 ? featured.slice(0, 4) : dynamicProducts.slice(0, 4);
   return (
     <>
-      <BannerHero
-        src="/images/home-banner.webp"
-        width={1600}
-        height={666}
-        alt="Bottles of RESHMAM groundnut, coconut and gingelly oil on a wooden board with groundnuts, sesame and coconut"
-        eyebrow="Traditional | Natural | Pure"
-        title="Tradition in Every Drop"
-        description="Pure. Natural. Chemical Free. Traditionally extracted cold-pressed oils for your family's better health and well-being."
-        overlay={
-          // The banner has no drawn button, so a real one sits in the clear space under its icon row.
-          <div className="absolute left-[32.3%] top-[78%] origin-top -translate-x-1/2 scale-[0.45] sm:scale-[0.65] md:scale-[0.8] lg:scale-100">
-            <ButtonLink href="/products" className="shadow-md">
-              Shop Our Oils <ArrowRight className="h-4 w-4" aria-hidden />
-            </ButtonLink>
-          </div>
-        }
-      />
+      <HeroSlider slides={heroSlides} />
 
       <TrustStrip
         items={[
@@ -110,25 +112,7 @@ export default async function HomePage() {
       {/* Our Story preview */}
       <section aria-labelledby="story-heading" className="relative overflow-hidden bg-beige/70">
         <div className="mx-auto grid max-w-7xl lg:grid-cols-[1.1fr_1fr_0.75fr]">
-          <Link href="/our-story" className="group relative block min-h-72 lg:min-h-[440px]">
-            <Image
-              src="/images/story-hero.webp"
-              alt="Traditional wooden chekku oil press filled with sesame seeds"
-              fill
-              sizes="(min-width:1024px) 40vw, 100vw"
-              className="object-cover"
-            />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" aria-hidden />
-            <span className="absolute bottom-6 left-6 flex items-center gap-3 rounded-xl bg-black/45 p-3 pr-5 text-white backdrop-blur-sm">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-white">
-                <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden />
-              </span>
-              <span>
-                <span className="block font-semibold">Discover Our Story</span>
-                <span className="text-xs text-white/85">How we bring nature&apos;s goodness to your home</span>
-              </span>
-            </span>
-          </Link>
+          <HomeStoryPreview video={dynamicStoryVideos.homeStory} />
           <div className="px-4 py-12 sm:px-8 lg:py-16">
             <Eyebrow>Our Story</Eyebrow>
             <h2 id="story-heading" className="mt-2 font-serif text-3xl font-bold leading-tight text-forest-800 sm:text-4xl">
@@ -181,7 +165,7 @@ export default async function HomePage() {
         </Container>
       </section>
 
-      <AvailableOn />
+      <AvailableOn items={dynamicMarketplaces ?? undefined} />
 
       {/* Health preview */}
       <section aria-labelledby="health-heading" className="relative overflow-hidden bg-leaf-100/60">

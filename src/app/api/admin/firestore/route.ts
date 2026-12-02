@@ -21,12 +21,15 @@ const COLLECTIONS = [
   "products",
   "variants",
   "customers",
+  "enquiry",
   "orders",
   "stockMovements",
   "priceHistory",
   "coupons",
   "campaigns",
   "banners",
+  "storyVideos",
+  "marketplaces",
   "blogs",
   "testimonials",
   "activities",
@@ -146,6 +149,12 @@ export async function POST(req: Request) {
     await batch.commit();
     try {
       const touched = new Set(ops.map((o) => o.col));
+      if (touched.has("banners") || touched.has("storyVideos") || touched.has("marketplaces")) {
+        revalidatePath("/");
+      }
+      if (touched.has("banners") || touched.has("storyVideos")) {
+        revalidatePath("/our-story");
+      }
       if (touched.has("blogs")) {
         revalidatePath("/blog");
         revalidatePath("/blog/[slug]", "page");

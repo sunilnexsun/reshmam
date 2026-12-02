@@ -131,7 +131,7 @@ export function customerStats(db) {
 }
 
 /** Module whose permission is needed to see an activity entry (logActivity types). */
-export const ACTIVITY_MODULE = { order: 'orders', price: 'prices', stock: 'inventory', product: 'products', customer: 'customers', branch: 'branches', marketing: 'marketing', whatsapp: 'whatsapp', chatbot: 'chatbot', settings: 'settings' }
+export const ACTIVITY_MODULE = { order: 'orders', price: 'prices', stock: 'inventory', product: 'products', customer: 'customers', enquiry: 'customers', branch: 'branches', marketing: 'marketing', whatsapp: 'whatsapp', chatbot: 'chatbot', settings: 'settings' }
 /** Activity entries the user's role may see. `can(module)` is from useAuth. */
 export const visibleActivities = (activities, can) => activities.filter((a) => can(ACTIVITY_MODULE[a.type] || 'settings'))
 
@@ -144,6 +144,7 @@ export function notifications(db, can = () => true) {
   const list = []
   if (can('inventory')) lowStock(db).slice(0, 8).forEach((r) => list.push({ id: `ls_${r.id}_${r.stock}`, type: r.stock <= 0 ? 'danger' : 'warning', title: r.stock <= 0 ? 'Out of stock' : 'Low stock', text: `${r.productName} ${r.size} · ${r.branchName} (${r.stock} left)`, to: `/inventory?q=${encodeURIComponent(r.productName)}`, at: null }))
   if (can('orders')) db.orders.filter((o) => o.status === 'Pending').sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 6).forEach((o) => list.push({ id: `po_${o.id}`, type: 'info', title: 'New order', text: `${o.number} · ${o.customerName}`, to: `/orders/${o.id}`, at: o.createdAt }))
+  if (can('customers')) (db.enquiry || []).filter((e) => (e.status || 'New') === 'New').sort((a, b) => ((a.createdAt || '') < (b.createdAt || '') ? 1 : -1)).slice(0, 6).forEach((e) => list.push({ id: `enq_${e.id}`, type: 'info', title: 'New enquiry', text: `${e.name} · ${e.subjectLabel || e.subject || 'Enquiry'}`, to: '/enquiries?status=New', at: e.createdAt }))
   if (can('chatbot')) db.chatbot.conversations.filter((c) => c.status === 'Handed over').forEach((c) => list.push({ id: `hv_${c.id}_${c.updatedAt}`, type: 'info', title: 'Chat handover', text: `${c.customer} needs a human reply`, to: '/ai-chatbot?tab=conversations', at: c.updatedAt }))
   return list.map((n) => ({ ...n, read: read.has(n.id) }))
 }

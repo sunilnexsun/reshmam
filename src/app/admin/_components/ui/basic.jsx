@@ -77,6 +77,7 @@ const STATUS_TONE = {
   Paid: 'green', Failed: 'red', Refunded: 'teal', 'Partially Refunded': 'teal',
   'In Stock': 'green', 'Low Stock': 'amber', 'Out of Stock': 'red',
   Open: 'blue', Resolved: 'green', 'Handed over': 'purple',
+  New: 'amber', 'In Progress': 'blue', Closed: 'gray',
   Sent: 'blue', Read: 'green', Simulated: 'gray', Connected: 'green', 'Not connected': 'gray',
   Enabled: 'green', Disabled: 'gray', Queued: 'amber', 'Queued · not sent': 'amber', Manual: 'gray', 'Used up': 'gray', Processed: 'green', 'Pending gateway': 'amber',
 }

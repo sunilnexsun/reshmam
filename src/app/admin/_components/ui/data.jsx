@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownRight, ArrowUpDown, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ImagePlus, Inbox, Loader2, Star, Trash2 } from 'lucide-react'
+import { ArrowDownRight, ArrowUpDown, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Film, ImagePlus, Inbox, Loader2, Star, Trash2, Upload } from 'lucide-react'
 import { cn } from '@admin/_lib/format'
 import { fileToDataUrl } from '@admin/_lib/image'
-import { uploadProductImage } from '@admin/_lib/firebase'
+import { uploadProductImage, uploadVideoFile } from '@admin/_lib/firebase'
 import { RANGE_PRESETS } from '@admin/_lib/dateRange'
 import { EmptyState, FilterSelect } from './basic'
 
@@ -272,6 +272,98 @@ export function ImageUploader({
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => add(e.target.files)} />
       <p className="mt-2 text-xs text-muted">
         JPG, PNG or WebP · Max <b>{max} images</b> · Up to <b>{maxSizeMB} MB</b> each · Uploads to Firebase Storage.
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Direct MP4 / WebM video uploader to Firebase Storage with progress bar and preview.
+ */
+export function VideoUploader({ value = '', onChange, onError, maxSizeMB = 50, storagePath = 'storyVideos' }) {
+  const input = useRef()
+  const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [drag, setDrag] = useState(false)
+
+  const handleFile = async (fileList) => {
+    const file = fileList?.[0]
+    if (!file) return
+    setBusy(true)
+    setProgress(0)
+    try {
+      const url = await uploadVideoFile(file, {
+        pathPrefix: storagePath,
+        maxSizeMB,
+        onProgress: (pct) => setProgress(pct),
+      })
+      onChange(url)
+    } catch (e) {
+      onError?.(e.message || 'Could not upload video.')
+    } finally {
+      setBusy(false)
+      setProgress(0)
+      if (input.current) input.current.value = ''
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      {value ? (
+        <div className="overflow-hidden rounded-xl border border-line bg-black/95">
+          <video src={value} controls playsInline preload="metadata" className="aspect-video max-h-64 w-full object-contain" />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-white px-3 py-2 text-xs">
+            <span className="truncate font-mono text-muted">{value}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => input.current?.click()}
+                className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 font-medium text-ink hover:bg-surface disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" aria-hidden />
+                {busy ? `Uploading ${progress}%…` : 'Replace Video'}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onChange('')}
+                className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); handleFile(e.dataTransfer.files) }}
+          className={cn(
+            'flex w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-xs text-muted transition hover:border-accent hover:text-primary',
+            drag ? 'border-accent bg-accent-soft' : 'border-line',
+            busy ? 'cursor-not-allowed opacity-75' : '',
+          )}
+        >
+          {busy ? <Loader2 className="h-7 w-7 animate-spin text-accent" /> : <Film className="h-7 w-7" />}
+          <span className="font-medium text-ink">
+            {busy ? `Uploading video… ${progress}%` : 'Click or drop an MP4 / WebM video here'}
+          </span>
+          {busy && (
+            <span className="h-1.5 w-48 overflow-hidden rounded-full bg-surface">
+              <span className="block h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
+            </span>
+          )}
+        </button>
+      )}
+      <input ref={input} type="file" accept="video/mp4,video/webm" hidden onChange={(e) => handleFile(e.target.files)} />
+      <p className="text-xs text-muted">
+        MP4 or WebM · Up to <b>{maxSizeMB} MB</b> · Uploads directly to Firebase Storage.
       </p>
     </div>
   )

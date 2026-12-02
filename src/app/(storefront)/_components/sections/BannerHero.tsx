@@ -32,7 +32,16 @@ export function BannerHero({
 }) {
   return (
     <section className="relative bg-cream">
-      <Image src={src} alt={alt} width={width} height={height} priority sizes="100vw" className="h-auto w-full" />
+      <Image
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        priority
+        sizes="100vw"
+        unoptimized={src.startsWith("data:") || src.startsWith("http")}
+        className="h-auto w-full"
+      />
       <div className="sr-only">
         {eyebrow && <p>{eyebrow}</p>}
         <h1>{title}</h1>

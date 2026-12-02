@@ -13,7 +13,13 @@ import mayil from '@admin/_assets/products/mayil.webp'
 import jothi from '@admin/_assets/products/jothi.webp'
 import sesame from '@admin/_assets/products/reshmam-sesame.webp'
 
-export const SEED_VERSION = 6
+export const SEED_VERSION = 9
+export const DEFAULT_MARKETPLACES = [
+  { id: 'mk_amazon', name: 'Amazon', label: '', url: '#', logo: '/images/marketplaces/amazon.webp', width: 398, order: 1, status: 'Active' },
+  { id: 'mk_zepto', name: 'Zepto', label: '', url: '#', logo: '/images/marketplaces/zepto.webp', width: 367, order: 2, status: 'Active' },
+  { id: 'mk_swiggy', name: 'Swiggy Instamart', label: 'Instamart', url: '#', logo: '/images/marketplaces/swiggy.webp', width: 400, order: 3, status: 'Active' },
+  { id: 'mk_jiomart', name: 'JioMart', label: 'JioMart', url: '#', logo: '/images/marketplaces/jiomart.webp', width: 120, order: 4, status: 'Active' },
+]
 // Static image imports resolve to { src, width, height }; the store keeps plain URL strings.
 export const productImages = Object.fromEntries(
   Object.entries({ coconut, gingelly, groundnut, castor, combo, mayil, jothi, sesame }).map(([k, img]) => [k, img.src]),
@@ -272,9 +278,10 @@ export function buildSeed(now = Date.now()) {
     { id: 'cm_3', name: 'Winter hair-care with coconut oil', channel: 'Email', audience: 'Repeat customers', templateId: '', scheduledAt: '', status: 'Draft', recipients: 0, notes: '' },
   ]
   const banners = [
-    { id: 'bn_1', title: 'Traditional Cold Pressed Oils', subtitle: 'Pure. Traditional. Trusted.', link: '/products', position: 'Home – Hero', status: 'Active', image: productImages.combo, order: 1 },
-    { id: 'bn_2', title: 'Cattle Feed – Oil Cakes', subtitle: 'Mayil & Jothi rotary gingelly oil cake', link: '/products?category=cattle-feed', position: 'Products – Top', status: 'Inactive', image: productImages.mayil, order: 2 },
+    { id: 'bn_1', mediaType: 'image', eyebrow: 'Traditional | Natural | Pure', title: 'Tradition in Every Drop', subtitle: 'Pure. Natural. Chemical Free. Traditionally extracted cold-pressed oils for your family’s better health.', ctaLabel: 'Shop Our Oils', link: '/products', position: 'Home – Hero', status: 'Active', image: '/images/home-banner.webp', videoUrl: '', order: 1 },
   ]
+  const storyVideos = []
+  const marketplaces = DEFAULT_MARKETPLACES.map((m) => ({ ...m, createdAt: iso(ago(30)) }))
   const blogs = [
     {
       id: 'bl_1',
@@ -403,8 +410,8 @@ export function buildSeed(now = Date.now()) {
 
   return withIssuedInvoices({
     meta: { version: SEED_VERSION, seededAt: iso(now) },
-    branches, products, variants, categories, brands, customers, orders, stockMovements, priceHistory,
-    coupons, campaigns, banners, blogs, testimonials, whatsapp, chatbot, settings, activities,
+    branches, products, variants, categories, brands, customers, enquiry: [], orders, stockMovements, priceHistory,
+    coupons, campaigns, banners, storyVideos, marketplaces, blogs, testimonials, whatsapp, chatbot, settings, activities,
     readNotifications: [],
   })
 }

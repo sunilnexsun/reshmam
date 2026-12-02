@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { orderGst } from '@admin/_lib/gst'
 import { buildSeed, SEED_VERSION } from '@admin/_lib/seed'
-import { getState, migrate, saveProduct, setState } from '@admin/_lib/store'
+import { createItem, getState, migrate, removeItem, saveProduct, setState, updateItem } from '@admin/_lib/store'
 
 // In Node there is no localStorage, so the store starts from the seed data.
 const seed = buildSeed()
@@ -71,6 +71,9 @@ describe('migrate (saved data upgrades)', () => {
     expect(up.meta.version).toBe(SEED_VERSION)
     expect(up.products[0].name).toBe('KEEP-ME')
     expect(up.orders.every((o) => o.tax === orderGst(o))).toBe(true)
+    expect(Array.isArray(up.enquiry)).toBe(true)
+    expect(Array.isArray(up.storyVideos)).toBe(true)
+    expect(Array.isArray(up.marketplaces)).toBe(true)
   })
 
   it.each([
@@ -80,5 +83,41 @@ describe('migrate (saved data upgrades)', () => {
     ['with a damaged collection', { ...seed, orders: 'not a list' }],
   ])('refuses data %s', (_label, data) => {
     expect(migrate(data)).toBeNull()
+  })
+})
+
+describe('enquiry status updates', () => {
+  it('updates enquiry status and notes in the store', () => {
+    setState((s) => ({
+      ...s,
+      enquiry: [{ id: 'enq_1', name: 'Asha', email: 'asha@example.com', subject: 'general', message: 'Need pricing', status: 'New', notes: '' }],
+    }))
+    updateItem('enquiry', 'enq_1', { status: 'In Progress', notes: 'Called customer' })
+    expect(getState().enquiry[0]).toMatchObject({ id: 'enq_1', status: 'In Progress', notes: 'Called customer' })
+  })
+})
+
+describe('banners and storyVideos CRUD', () => {
+  it('creates, updates, and deletes hero slides and story videos', () => {
+    const slide = createItem('banners', { mediaType: 'video', title: 'Chekku Video', videoUrl: 'https://example.com/hero.mp4', position: 'Home – Hero', order: 2, status: 'Active' }, 'bn')
+    expect(getState().banners.some((b) => b.id === slide.id && b.mediaType === 'video')).toBe(true)
+    updateItem('banners', slide.id, { status: 'Inactive' })
+    expect(getState().banners.find((b) => b.id === slide.id).status).toBe('Inactive')
+    removeItem('banners', slide.id)
+    expect(getState().banners.some((b) => b.id === slide.id)).toBe(false)
+
+    const sv = createItem('storyVideos', { slot: 'story-process', title: 'Cold Press Craft', videoUrl: 'https://example.com/story.mp4', order: 2, status: 'Active' }, 'sv')
+    expect(getState().storyVideos.some((v) => v.id === sv.id && v.slot === 'story-process')).toBe(true)
+    updateItem('storyVideos', sv.id, { title: 'Updated Craft' })
+    expect(getState().storyVideos.find((v) => v.id === sv.id).title).toBe('Updated Craft')
+    removeItem('storyVideos', sv.id)
+    expect(getState().storyVideos.some((v) => v.id === sv.id)).toBe(false)
+
+    const mk = createItem('marketplaces', { name: 'Blinkit', url: 'https://blinkit.com', logo: 'https://example.com/logo.png', order: 5, status: 'Active' }, 'mk')
+    expect(getState().marketplaces.some((m) => m.id === mk.id && m.name === 'Blinkit')).toBe(true)
+    updateItem('marketplaces', mk.id, { url: 'https://blinkit.com/reshmam' })
+    expect(getState().marketplaces.find((m) => m.id === mk.id).url).toBe('https://blinkit.com/reshmam')
+    removeItem('marketplaces', mk.id)
+    expect(getState().marketplaces.some((m) => m.id === mk.id)).toBe(false)
   })
 })

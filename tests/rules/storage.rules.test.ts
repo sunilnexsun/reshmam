@@ -35,3 +35,17 @@ describe("banners", () => {
     await denied(upload(client({ uid: "staff1" }).storage, "banners/b2.png"));
   });
 });
+
+describe("storyVideos", () => {
+  it("only marketing managers can upload", async () => {
+    await allowed(uploadString(ref(client({ uid: "manager1" }).storage, "storyVideos/v.mp4"), "fake-mp4", "raw", { contentType: "video/mp4" }));
+    await denied(uploadString(ref(client({ uid: "staff1" }).storage, "storyVideos/v2.mp4"), "fake-mp4", "raw", { contentType: "video/mp4" }));
+  });
+});
+
+describe("marketplaces", () => {
+  it("only marketing managers can upload logos", async () => {
+    await allowed(upload(client({ uid: "manager1" }).storage, "marketplaces/logo.png"));
+    await denied(upload(client({ uid: "staff1" }).storage, "marketplaces/logo2.png"));
+  });
+});

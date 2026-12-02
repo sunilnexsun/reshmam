@@ -38,6 +38,9 @@ beforeEach(async () => {
   await db.doc("customers/cust2").set(ownProfile("cust2", CUST2.email));
   await db.doc("orders/o1").set({ customerId: "cust1", total: 600, createdAt: now });
   await db.doc("orders/o2").set({ customerId: "cust2", total: 900, createdAt: now });
+  await db.doc("enquiry/e1").set({ name: "Priya", email: "priya@example.com", message: "Hello there", status: "New", createdAt: now });
+  await db.doc("storyVideos/sv1").set({ title: "Our Process", videoUrl: "https://example.com/v.mp4", status: "Active", order: 1 });
+  await db.doc("marketplaces/mk1").set({ name: "Amazon", url: "https://amazon.in", status: "Active", order: 1 });
 });
 afterAll(closeClients);
 
@@ -47,12 +50,18 @@ describe("signed out", () => {
     await allowed(getDoc(doc(db, "products/p1")));
     await allowed(getDoc(doc(db, "variants/v1")));
     await allowed(getDoc(doc(db, "coupons/c1")));
+    await allowed(getDoc(doc(db, "storyVideos/sv1")));
+    await allowed(getDoc(doc(db, "marketplaces/mk1")));
     await denied(setDoc(doc(db, "products/p2"), { name: "x" }));
+    await denied(setDoc(doc(db, "storyVideos/sv2"), { title: "x" }));
+    await denied(setDoc(doc(db, "marketplaces/mk2"), { name: "Blinkit" }));
   });
   it("can't read or create orders, or read admin configuration", async () => {
     const { db } = client(null);
     await denied(getDoc(doc(db, "orders/o1")));
     await denied(setDoc(doc(db, "orders/o3"), { customerId: "x", total: 1 }));
+    await denied(getDoc(doc(db, "enquiry/e1")));
+    await denied(setDoc(doc(db, "enquiry/e2"), { name: "x", status: "New" }));
     await denied(getDoc(doc(db, "configs/settings")));
     await denied(getDoc(doc(db, "adminUsers/admin1")));
   });
@@ -132,6 +141,10 @@ describe("Manager role", () => {
   it("manages products but can't change settings or staff", async () => {
     const { db } = client(MANAGER);
     await allowed(setDoc(doc(db, "products/p2"), { name: "New" }));
+    await allowed(setDoc(doc(db, "storyVideos/sv2"), { title: "Story 2", videoUrl: "https://example.com/v2.mp4", status: "Active" }));
+    await allowed(setDoc(doc(db, "marketplaces/mk2"), { name: "Blinkit", url: "https://blinkit.com", status: "Active" }));
+    await allowed(getDoc(doc(db, "enquiry/e1")));
+    await allowed(updateDoc(doc(db, "enquiry/e1"), { status: "Resolved" }));
     await allowed(getDoc(doc(db, "configs/settings")));
     await denied(setDoc(doc(db, "configs/settings"), { roles: {} }));
     await denied(setDoc(doc(db, "adminUsers/new1"), { role: "Admin", status: "Active" }));

@@ -21,13 +21,20 @@ describe("Staff role", () => {
     expect(can("Staff", "orders", "write")).toBe(true);
     expect(can("Staff", "products", "write")).toBe(false);
     expect(can("Staff", "products", "read")).toBe(true);
+    expect(can("Staff", "enquiry", "read")).toBe(true);
+    expect(can("Staff", "enquiry", "write")).toBe(false);
+    expect(can("Manager", "enquiry", "write")).toBe(true);
   });
   it("can't see marketing data", () => {
     expect(can("Staff", "coupons", "read")).toBe(false);
     expect(can("Staff", "blogs", "read")).toBe(false);
     expect(can("Staff", "testimonials", "read")).toBe(false);
+    expect(can("Staff", "storyVideos", "read")).toBe(false);
+    expect(can("Staff", "marketplaces", "read")).toBe(false);
     expect(can("Manager", "blogs", "write")).toBe(true);
     expect(can("Manager", "testimonials", "write")).toBe(true);
+    expect(can("Manager", "storyVideos", "write")).toBe(true);
+    expect(can("Manager", "marketplaces", "write")).toBe(true);
   });
   it("can change a variant's stock but not its price", () => {
     expect(can("Staff", "variants", "write", { changedFields: ["stock", "updatedAt"] })).toBe(true);

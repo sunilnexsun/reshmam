@@ -27,7 +27,10 @@ import {
   SectionHeading,
 } from "@storefront/_components/ui/primitives";
 import { LeafOutline, LeafSprig } from "@storefront/_components/ui/decor";
+import { fetchDynamicStoryVideos } from "@storefront/_lib/server/content";
 import { openGraphBase, site } from "@storefront/_lib/site";
+
+export const instant = false;
 
 export const metadata: Metadata = {
   title: "Our Story",
@@ -37,7 +40,8 @@ export const metadata: Metadata = {
   openGraph: { ...openGraphBase, url: "/our-story", images: ["/images/story-banner.webp"] },
 };
 
-export default function OurStoryPage() {
+export default async function OurStoryPage() {
+  const { storyProcess, storyMain } = await fetchDynamicStoryVideos();
   return (
     <>
       <BannerHero
@@ -70,9 +74,9 @@ export default function OurStoryPage() {
           headingId="process-heading"
           video={
             <VideoPlayer
-              url={site.videos.process}
-              poster="/images/video-process-poster.webp"
-              title="Our traditional extraction process"
+              url={storyProcess?.videoUrl || site.videos.process}
+              poster={storyProcess?.posterUrl || "/images/video-process-poster.webp"}
+              title={storyProcess?.title || "Our traditional extraction process"}
               playAt={{ x: 49.2, y: 56.6 }}
             />
           }
@@ -119,9 +123,9 @@ export default function OurStoryPage() {
           headingId="journey-heading"
           video={
             <VideoPlayer
-              url={site.videos.story}
-              poster="/images/video-story.webp"
-              title="The RESHMAM story"
+              url={storyMain?.videoUrl || site.videos.story}
+              poster={storyMain?.posterUrl || "/images/video-story.webp"}
+              title={storyMain?.title || "The RESHMAM story"}
               playAt={{ x: 49.4, y: 61 }}
             />
           }

@@ -14,6 +14,43 @@ export type Testimonial = {
   order?: number;
 };
 
+export type HeroSlide = {
+  id: string;
+  mediaType: "image" | "video";
+  image: string;
+  videoUrl?: string;
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  link?: string;
+  showOverlay?: boolean;
+  useDefaultButton?: boolean;
+  order: number;
+};
+
+export type StoryVideoSlot = "home-story" | "story-process" | "story-main";
+
+export type StoryVideo = {
+  id: string;
+  slot: StoryVideoSlot;
+  title: string;
+  description?: string;
+  videoUrl: string;
+  posterUrl?: string;
+  order: number;
+};
+
+export type MarketplaceItem = {
+  id?: string;
+  name: string;
+  url: string;
+  logo: string | null;
+  width?: number;
+  label?: string;
+  order?: number;
+};
+
 // Cache lifetime for the Firestore content fetchers below. Keep this at
 // "minutes" (like the catalogue fetchers), not "seconds": the built-in cache
 // handler drops entries once `revalidate` passes, and the "seconds" profile's
@@ -157,5 +194,151 @@ export async function fetchDynamicTestimonials(): Promise<Testimonial[]> {
   } catch (err) {
     console.error("[Storefront] fetchDynamicTestimonials error:", err);
     return [];
+  }
+}
+
+/**
+ * Fetches active Home Hero slides (images and/or videos) from Firestore (`banners` collection).
+ */
+export async function fetchDynamicHeroBanners(): Promise<HeroSlide[]> {
+  "use cache";
+  cacheLife("minutes");
+  try {
+    const snap = await getDocs(collection(db, "banners"));
+    const items: HeroSlide[] = [];
+
+    for (const docSnap of snap.docs) {
+      const d = docSnap.data() || {};
+      const status = String(d.status || "Active").toLowerCase();
+      if (status !== "active") continue;
+
+      const position = String(d.position || "Home – Hero").trim();
+      if (position && position !== "Home – Hero") continue;
+
+      const videoUrl = String(d.videoUrl || "").trim();
+      const mediaType: "image" | "video" = d.mediaType === "video" && videoUrl ? "video" : "image";
+      const image = String(d.image || "").trim();
+
+      if (mediaType === "image" && !image) continue;
+      if (mediaType === "video" && !videoUrl) continue;
+
+      const orderNum = Number(d.order ?? 99);
+      items.push({
+        id: docSnap.id,
+        mediaType,
+        image,
+        ...(videoUrl ? { videoUrl } : {}),
+        ...(d.eyebrow ? { eyebrow: String(d.eyebrow).trim() } : {}),
+        title: String(d.title || "RESHMAM").trim(),
+        ...(d.subtitle ? { subtitle: String(d.subtitle).trim() } : {}),
+        ...(d.ctaLabel ? { ctaLabel: String(d.ctaLabel).trim() } : {}),
+        ...(d.link ? { link: String(d.link).trim() } : {}),
+        showOverlay: d.showOverlay !== false,
+        useDefaultButton: d.useDefaultButton === true,
+        order: Number.isFinite(orderNum) ? orderNum : 99,
+      });
+    }
+
+    return items.sort((a, b) => a.order - b.order);
+  } catch (err) {
+    console.error("[Storefront] fetchDynamicHeroBanners error:", err);
+    return [];
+  }
+}
+
+export type DynamicStoryVideos = {
+  homeStory: StoryVideo | null;
+  storyProcess: StoryVideo | null;
+  storyMain: StoryVideo | null;
+};
+
+function resolveStorySlot(rawSlot: unknown, order: number): StoryVideoSlot {
+  if (rawSlot === "home-story" || rawSlot === "story-process" || rawSlot === "story-main") return rawSlot;
+  if (order === 2) return "story-process";
+  if (order === 3) return "story-main";
+  return "home-story";
+}
+
+/**
+ * Fetches active Our Story videos mapped to their 3 placements:
+ * home-story (Home Page), story-process (Our Process), and story-main (Our Story).
+ */
+export async function fetchDynamicStoryVideos(): Promise<DynamicStoryVideos> {
+  "use cache";
+  cacheLife("minutes");
+  const out: DynamicStoryVideos = { homeStory: null, storyProcess: null, storyMain: null };
+  try {
+    const snap = await getDocs(collection(db, "storyVideos"));
+    const items: StoryVideo[] = [];
+
+    for (const docSnap of snap.docs) {
+      const d = docSnap.data() || {};
+      const status = String(d.status || "Active").toLowerCase();
+      if (status !== "active") continue;
+
+      const videoUrl = String(d.videoUrl || "").trim();
+      if (!videoUrl) continue;
+
+      const orderNum = Number(d.order ?? 1);
+      const order = Number.isFinite(orderNum) ? orderNum : 1;
+      items.push({
+        id: docSnap.id,
+        slot: resolveStorySlot(d.slot, order),
+        title: String(d.title || "Our Story").trim(),
+        ...(d.description ? { description: String(d.description).trim() } : {}),
+        videoUrl,
+        ...(d.posterUrl ? { posterUrl: String(d.posterUrl).trim() } : {}),
+        order,
+      });
+    }
+
+    items.sort((a, b) => a.order - b.order);
+    out.homeStory = items.find((v) => v.slot === "home-story") ?? null;
+    out.storyProcess = items.find((v) => v.slot === "story-process") ?? null;
+    out.storyMain = items.find((v) => v.slot === "story-main") ?? null;
+    return out;
+  } catch (err) {
+    console.error("[Storefront] fetchDynamicStoryVideos error:", err);
+    return out;
+  }
+}
+
+/**
+ * Fetches marketplaces from Firestore (`marketplaces` collection).
+ * Returns `null` when the collection has no documents yet so callers can fall back to `site.marketplaces`.
+ */
+export async function fetchDynamicMarketplaces(): Promise<MarketplaceItem[] | null> {
+  "use cache";
+  cacheLife("minutes");
+  try {
+    const snap = await getDocs(collection(db, "marketplaces"));
+    if (snap.empty) return null;
+
+    const items: MarketplaceItem[] = [];
+    for (const docSnap of snap.docs) {
+      const d = docSnap.data() || {};
+      const status = String(d.status || "Active").toLowerCase();
+      if (status !== "active") continue;
+
+      const name = String(d.name || "").trim();
+      if (!name) continue;
+
+      const orderNum = Number(d.order ?? 99);
+      const widthNum = Number(d.width ?? 120);
+      items.push({
+        id: docSnap.id,
+        name,
+        url: String(d.url || "#").trim() || "#",
+        logo: d.logo ? String(d.logo).trim() : null,
+        width: Number.isFinite(widthNum) && widthNum > 0 ? widthNum : 120,
+        ...(d.label ? { label: String(d.label).trim() } : {}),
+        order: Number.isFinite(orderNum) ? orderNum : 99,
+      });
+    }
+
+    return items.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+  } catch (err) {
+    console.error("[Storefront] fetchDynamicMarketplaces error:", err);
+    return null;
   }
 }

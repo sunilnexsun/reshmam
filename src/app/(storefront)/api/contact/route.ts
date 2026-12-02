@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { enquirySchema, enquirySubjects, fieldErrors, isBulkSubject } from "@storefront/_lib/validation";
+import { setDocData } from "@storefront/_lib/server/firestore-store";
 import { clientIp, getSupabaseAdmin, rateLimit, sendEmail } from "@storefront/_lib/server/integrations";
 
 export async function POST(req: Request) {
@@ -24,10 +26,39 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  const db = getSupabaseAdmin();
+  const subjectLabel = enquirySubjects.find((s) => s.value === data.subject)?.label ?? data.subject;
+  const bulk = isBulkSubject(data.subject);
+  const now = new Date().toISOString();
+  const id = `enq_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`;
+
   let stored = false;
+  let firestoreConfigured = true;
+  try {
+    await setDocData("enquiry", id, {
+      id,
+      name: data.name,
+      email: data.email,
+      phone: data.phone ?? "",
+      subject: data.subject,
+      subjectLabel,
+      isBulk: bulk,
+      businessName: bulk ? (data.businessName ?? "") : "",
+      quantity: bulk ? (data.quantity ?? "") : "",
+      message: data.message,
+      status: "New",
+      notes: "",
+      source: "website",
+      createdAt: now,
+      updatedAt: now,
+    });
+    stored = true;
+  } catch (err) {
+    firestoreConfigured = false;
+    console.error("Failed to store enquiry in Firestore", err);
+  }
+
+  const db = getSupabaseAdmin();
   if (db) {
-    const bulk = isBulkSubject(data.subject);
     const { error } = bulk
       ? await db.from("bulk_enquiries").insert({
           name: data.name,
@@ -45,11 +76,10 @@ export async function POST(req: Request) {
           subject: data.subject,
           message: data.message,
         });
-    if (error) console.error("Failed to store enquiry", error);
+    if (error) console.error("Failed to store enquiry in Supabase", error);
     else stored = true;
   }
 
-  const subjectLabel = enquirySubjects.find((s) => s.value === data.subject)?.label ?? data.subject;
   const to = process.env.ENQUIRY_TO_EMAIL;
   const email = to
     ? await sendEmail({
@@ -57,6 +87,7 @@ export async function POST(req: Request) {
         replyTo: data.email,
         subject: `[RESHMAM] ${subjectLabel} from ${data.name}`,
         text: [
+          `Reference: ${id}`,
           `Name: ${data.name}`,
           `Email: ${data.email}`,
           `Phone: ${data.phone ?? "-"}`,
@@ -72,7 +103,7 @@ export async function POST(req: Request) {
     : { sent: false as const, reason: "not-configured" };
 
   if (!stored && !email.sent) {
-    const notConfigured = !db && email.reason === "not-configured";
+    const notConfigured = !firestoreConfigured && !db && email.reason === "not-configured";
     return NextResponse.json(
       {
         ok: false,
@@ -83,5 +114,5 @@ export async function POST(req: Request) {
       { status: notConfigured ? 503 : 502 },
     );
   }
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, id });
 }

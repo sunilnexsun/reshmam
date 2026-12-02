@@ -13,6 +13,14 @@ service firebase.storage {
       return request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
     }
 
+    function isValidVideoType() {
+      return request.resource.contentType.matches('video/(mp4|webm)');
+    }
+
+    function isUnderMaxVideoSize() {
+      return request.resource.size <= 50 * 1024 * 1024;
+    }
+
     function staffDoc() {
       return firestore.get(/databases/(default)/documents/adminUsers/$(request.auth.uid));
     }
@@ -35,6 +43,13 @@ service firebase.storage {
       return canManage(module) && isValidImageType() && isUnderMaxSize();
     }
 
+    function canUploadMedia(module) {
+      return canManage(module) && (
+        (isValidImageType() && isUnderMaxSize())
+        || (isValidVideoType() && isUnderMaxVideoSize())
+      );
+    }
+
     match /products/{allPaths=**} {
       allow read: if true;
       allow create, update: if canUpload('products');
@@ -54,6 +69,18 @@ service firebase.storage {
     }
 
     match /banners/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if canUploadMedia('marketing');
+      allow delete: if canManage('marketing');
+    }
+
+    match /storyVideos/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if canUploadMedia('marketing');
+      allow delete: if canManage('marketing');
+    }
+
+    match /marketplaces/{allPaths=**} {
       allow read: if true;
       allow create, update: if canUpload('marketing');
       allow delete: if canManage('marketing');

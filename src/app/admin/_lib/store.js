@@ -43,9 +43,27 @@ const MIGRATIONS = {
       testimonials: Array.isArray(db.testimonials) ? db.testimonials : seed.testimonials,
     }
   },
+  // v7: add enquiry collection
+  7: (db) => ({
+    ...db,
+    enquiry: Array.isArray(db.enquiry) ? db.enquiry : [],
+  }),
+  // v8: add storyVideos collection
+  8: (db) => ({
+    ...db,
+    storyVideos: Array.isArray(db.storyVideos) ? db.storyVideos : [],
+  }),
+  // v9: add marketplaces collection
+  9: (db) => {
+    const seed = buildSeed()
+    return {
+      ...db,
+      marketplaces: Array.isArray(db.marketplaces) ? db.marketplaces : seed.marketplaces,
+    }
+  },
 }
 
-const LISTS = ['branches', 'products', 'variants', 'categories', 'brands', 'customers', 'orders', 'stockMovements', 'priceHistory', 'coupons', 'campaigns', 'banners', 'blogs', 'testimonials', 'activities']
+const LISTS = ['branches', 'products', 'variants', 'categories', 'brands', 'customers', 'enquiry', 'orders', 'stockMovements', 'priceHistory', 'coupons', 'campaigns', 'banners', 'storyVideos', 'marketplaces', 'blogs', 'testimonials', 'activities']
 const OBJECTS = ['whatsapp', 'chatbot', 'settings']
 /** True when `data` has core collections the screens read, so an older snapshot can be upgraded. */
 const hasDbShape = (data) =>
@@ -159,7 +177,7 @@ const now = () => new Date().toISOString()
 // ---------------------------------------------------------------------------
 // Firestore Real-Time Cloud Synchronization
 // ---------------------------------------------------------------------------
-const FIRESTORE_LISTS = ['adminUsers', 'categories', 'brands', 'branches', 'products', 'variants', 'customers', 'orders', 'stockMovements', 'priceHistory', 'coupons', 'campaigns', 'banners', 'blogs', 'testimonials', 'activities']
+const FIRESTORE_LISTS = ['adminUsers', 'categories', 'brands', 'branches', 'products', 'variants', 'customers', 'enquiry', 'orders', 'stockMovements', 'priceHistory', 'coupons', 'campaigns', 'banners', 'storyVideos', 'marketplaces', 'blogs', 'testimonials', 'activities']
 
 /** Sync whole database seed to Firestore */
 export async function syncSeedToFirestore(data = getState()) {

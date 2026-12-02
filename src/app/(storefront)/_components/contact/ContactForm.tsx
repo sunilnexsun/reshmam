@@ -45,7 +45,7 @@ function Field({
   );
 }
 
-type Status = { kind: "idle" } | { kind: "sending" } | { kind: "success" } | { kind: "error"; message: string };
+type Status = { kind: "idle" } | { kind: "sending" } | { kind: "success"; id?: string } | { kind: "error"; message: string };
 
 export function ContactForm({ initialSubject = "general" }: { initialSubject?: EnquirySubject }) {
   const [subject, setSubject] = useState<string>(initialSubject);
@@ -88,9 +88,9 @@ export function ContactForm({ initialSubject = "general" }: { initialSubject?: E
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed.data),
       });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; fields?: Record<string, string> };
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; error?: string; fields?: Record<string, string> };
       if (res.ok && data.ok) {
-        setStatus({ kind: "success" });
+        setStatus({ kind: "success", id: data.id });
         formRef.current?.reset();
         setSubject("general");
       } else {
@@ -205,7 +205,9 @@ export function ContactForm({ initialSubject = "general" }: { initialSubject?: E
         {status.kind === "success" && (
           <p className="flex items-start gap-2 rounded-md border border-leaf-600/40 bg-leaf-100 p-3 text-sm text-forest-900">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            Thank you! Your enquiry has been received. {site.responseTimeCopy}
+            <span>
+              Thank you! Your enquiry has been received{status.id ? ` (Ref: ${status.id})` : ""}. {site.responseTimeCopy}
+            </span>
           </p>
         )}
         {status.kind === "error" && (
