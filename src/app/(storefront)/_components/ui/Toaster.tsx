@@ -70,7 +70,8 @@ function ToastIcon({ variant }: { variant: ToastVariant }) {
 
 export function Toaster({ inDialog = false }: { inDialog?: boolean }) {
   const [toasts, setToasts] = useState<Toast[]>(currentToasts);
-  const [hiddenBehindDialog, setHiddenBehindDialog] = useState(false);
+  // A page-level toaster starts hidden if a dialog's toaster is already showing.
+  const [hiddenBehindDialog, setHiddenBehindDialog] = useState(() => !inDialog && activeDialogToasters > 0);
 
   useEffect(() => {
     const listener: Listener = (list) => {
@@ -81,8 +82,6 @@ export function Toaster({ inDialog = false }: { inDialog?: boolean }) {
     if (inDialog) {
       activeDialogToasters += 1;
       notify();
-    } else {
-      setHiddenBehindDialog(activeDialogToasters > 0);
     }
     return () => {
       listeners.delete(listener);
