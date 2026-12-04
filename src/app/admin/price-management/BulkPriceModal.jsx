@@ -55,7 +55,7 @@ function BulkPriceForm({ open, onClose, db, defaultBranchId }) {
   return (
     <Modal open={open} onClose={onClose} size="xl" title="Bulk Price Update" subtitle="Change many prices at once. Review the preview before applying."
       footer={<>
-        <p className="mr-auto self-center text-xs text-muted">{valid.length} will change{skipped.length ? ` · ${skipped.length} skipped` : ''}</p>
+        <p className="w-full text-xs text-muted sm:mr-auto sm:w-auto sm:self-center">{valid.length} will change{skipped.length ? ` · ${skipped.length} skipped` : ''}</p>
         <Button variant="outline" onClick={onClose}>Cancel</Button>
         <Button onClick={onApply} disabled={!amountOk || !valid.length}>Apply to {valid.length} variant{valid.length === 1 ? '' : 's'}</Button>
       </>}>

@@ -63,8 +63,8 @@ export default function CustomerDetails() {
           {canManage && <Button variant="danger-outline" icon={Trash2} onClick={onDelete}>Delete</Button>}
         </>} />
 
-      <div className="grid gap-6 xl:grid-cols-[340px_1fr]">
-        <div className="space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
           <Card>
             <div className="flex flex-col items-center text-center">
               <Avatar name={customer.name} size={72} />
@@ -72,10 +72,10 @@ export default function CustomerDetails() {
               <div className="mt-2 flex flex-wrap justify-center gap-1.5"><StatusBadge status={customer.status} />{customer.tags?.map((t) => <Badge key={t} tone="blue">{t}</Badge>)}</div>
             </div>
             <ul className="mt-5 space-y-3 text-sm">
-              <li className="flex items-center gap-3"><Phone className="h-4 w-4 text-muted" /><a href={`tel:${waNumber}`} className="hover:text-primary">{customer.phone}</a></li>
-              <li className="flex items-center gap-3"><Mail className="h-4 w-4 text-muted" />{customer.email ? <a href={`mailto:${customer.email}`} className="truncate hover:text-primary">{customer.email}</a> : '—'}</li>
-              <li className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 text-muted" /><span>{[a.line1 || a.street, a.line2, a.city, [a.state, a.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—'}</span></li>
-              <li className="flex items-center gap-3"><MessageCircle className="h-4 w-4 text-muted" />WhatsApp updates: {customer.whatsappOptIn ? <Badge tone="green">Opted in</Badge> : <Badge>Not opted in</Badge>}</li>
+              <li className="flex items-center gap-3"><Phone className="h-4 w-4 shrink-0 text-muted" /><a href={`tel:${waNumber}`} className="hover:text-primary">{customer.phone}</a></li>
+              <li className="flex min-w-0 items-center gap-3"><Mail className="h-4 w-4 shrink-0 text-muted" />{customer.email ? <a href={`mailto:${customer.email}`} className="truncate hover:text-primary">{customer.email}</a> : '—'}</li>
+              <li className="flex items-start gap-3"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted" /><span className="min-w-0 break-words">{[a.line1 || a.street, a.line2, a.city, [a.state, a.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ') || '—'}</span></li>
+              <li className="flex flex-wrap items-center gap-2 sm:gap-3"><MessageCircle className="h-4 w-4 shrink-0 text-muted" /><span>WhatsApp updates:</span> {customer.whatsappOptIn ? <Badge tone="green">Opted in</Badge> : <Badge>Not opted in</Badge>}</li>
             </ul>
           </Card>
           <Card title="Account">

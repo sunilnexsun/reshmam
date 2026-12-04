@@ -40,7 +40,7 @@ export default function HistoryModal({ open, variant, onClose }) {
           <div><dt className="text-xs text-muted">Total out</dt><dd className="text-lg font-bold text-red-600">−{num(totals.out)}</dd></div>
         </dl>
       </div>
-      <div className="-mx-5 border-t border-line">
+      <div className="-mx-4 border-t border-line sm:-mx-5">
         <DataTable columns={columns} rows={rows} dense pageSize={10} empty={<p className="p-8 text-center text-sm text-muted">No stock movements recorded for this item yet.</p>} />
       </div>
     </Modal>

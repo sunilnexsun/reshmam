@@ -23,7 +23,7 @@ export function Pagination({ page, pageCount, onChange, total, pageSize, onPageS
           </select>
         )}
       </div>
-      <nav aria-label="Pagination" className="flex items-center gap-1">
+      <nav aria-label="Pagination" className="flex flex-wrap items-center justify-center gap-1">
         <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onChange(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
         {pages[0] > 1 && <><PageBtn p={1} page={page} onChange={onChange} />{pages[0] > 2 && <span className="px-1">…</span>}</>}
         {pages.map((p) => <PageBtn key={p} p={p} page={page} onChange={onChange} />)}
@@ -133,10 +133,10 @@ export function StatCard({ label, value, change, changeLabel = 'vs previous peri
   const up = change >= 0
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={cn('card flex w-full min-w-0 items-start gap-4 p-5 text-left', onClick && 'transition hover:border-accent/50 hover:shadow-md')}>
+    <Tag type={onClick ? 'button' : undefined} onClick={onClick} className={cn('card flex w-full min-w-0 items-start gap-3 p-4 text-left sm:gap-4 sm:p-5', onClick && 'transition hover:border-accent/50 hover:shadow-md')}>
       <div className="min-w-0 flex-1">
         <p className="text-[13px] font-medium text-muted">{label}</p>
-        <p className="mt-1.5 truncate text-2xl font-bold tracking-tight text-ink">{value}</p>
+        <p className="mt-1.5 truncate text-xl font-bold tracking-tight text-ink sm:text-2xl">{value}</p>
         {change != null && Number.isFinite(change) ? (
           <p className="mt-1.5 flex flex-wrap items-center gap-1 text-xs">
             <span className={cn('inline-flex items-center font-semibold', up ? 'text-accent' : 'text-red-600')}>
@@ -355,7 +355,7 @@ export function VideoUploader({ value = '', onChange, onError, maxSizeMB = 50, s
             {busy ? `Uploading video… ${progress}%` : 'Click or drop an MP4 / WebM video here'}
           </span>
           {busy && (
-            <span className="h-1.5 w-48 overflow-hidden rounded-full bg-surface">
+            <span className="h-1.5 w-full max-w-[12rem] overflow-hidden rounded-full bg-surface">
               <span className="block h-full bg-accent transition-all" style={{ width: `${progress}%` }} />
             </span>
           )}
@@ -373,14 +373,14 @@ export function VideoUploader({ value = '', onChange, onError, maxSizeMB = 50, s
 /** value: { preset, from, to } (from/to as yyyy-mm-dd for custom) */
 export function DateRangeFilter({ value, onChange, presets = RANGE_PRESETS, className }) {
   return (
-    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+    <div className={cn('flex w-full flex-wrap items-center gap-2 sm:w-auto', className)}>
       <FilterSelect label="Date range" value={value.preset} onChange={(preset) => onChange({ ...value, preset })} options={presets} />
       {value.preset === 'custom' && (
-        <>
-          <input type="date" aria-label="From date" value={value.from || ''} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} className="input h-9 w-auto text-[13px]" />
-          <span className="text-xs text-muted">to</span>
-          <input type="date" aria-label="To date" value={value.to || ''} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} className="input h-9 w-auto text-[13px]" />
-        </>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <input type="date" aria-label="From date" value={value.from || ''} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} className="input h-9 min-w-0 flex-1 text-[13px] sm:w-auto sm:flex-none" />
+          <span className="shrink-0 text-xs text-muted">to</span>
+          <input type="date" aria-label="To date" value={value.to || ''} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} className="input h-9 min-w-0 flex-1 text-[13px] sm:w-auto sm:flex-none" />
+        </div>
       )}
     </div>
   )
@@ -389,12 +389,12 @@ export function DateRangeFilter({ value, onChange, presets = RANGE_PRESETS, clas
 /** Segmented control: options [{value,label}] */
 export function Segmented({ options, value, onChange, className, size = 'sm' }) {
   return (
-    <div role="radiogroup" className={cn('inline-flex rounded-lg border border-line bg-surface p-0.5', className)}>
+    <div role="radiogroup" className={cn('scroll-thin inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-surface p-0.5', className)}>
       {options.map((o) => {
         const v = typeof o === 'string' ? o : o.value
         const l = typeof o === 'string' ? o : o.label
         return <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={cn('rounded-md font-medium transition', size === 'sm' ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-sm', value === v ? 'bg-white text-primary shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>
+          className={cn('shrink-0 rounded-md font-medium whitespace-nowrap transition', size === 'sm' ? 'px-3 py-1 text-xs' : 'px-4 py-1.5 text-sm', value === v ? 'bg-white text-primary shadow-sm' : 'text-muted hover:text-ink')}>{l}</button>
       })}
     </div>
   )

@@ -216,8 +216,8 @@ function ProductFormInner({ product }) {
                         <StatusBadge status={st} />
                         <IconButton icon={Trash2} variant="danger" size="sm" label={`Remove variant ${i + 1}`} className="ml-auto" disabled={fields.length === 1} onClick={() => removeRow(i)} />
                       </div>
-                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                        <Field label="Branch" required htmlFor={`pv-branch-${i}`} className="col-span-2"
+                      <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3 md:grid-cols-4">
+                        <Field label="Branch" required htmlFor={`pv-branch-${i}`} className="min-[380px]:col-span-2"
                           hint={r.variantId ? 'Fixed for an existing variant — move stock with a transfer in Inventory.' : undefined}>
                           {r.variantId
                             ? <Input id={`pv-branch-${i}`} value={branchById[r.branchId]?.name || ''} readOnly className="bg-surface text-muted" />
@@ -254,11 +254,11 @@ function ProductFormInner({ product }) {
                             required: 'Required', validate: (x) => (Number.isInteger(Number(x)) && Number(x) >= 0) || 'Enter 0 or a whole number',
                           })} />
                         </Field>
-                        <Field label="Status" htmlFor={`pv-status-${i}`} className="col-span-2 md:col-span-2">
+                        <Field label="Status" htmlFor={`pv-status-${i}`} className="min-[380px]:col-span-2 md:col-span-2">
                           <Select id={`pv-status-${i}`} options={['Active', 'Inactive']} {...register(`variants.${i}.status`)} />
                         </Field>
                         {r.variantId && dirtyFields.variants?.[i]?.stock && (
-                          <p className="col-span-2 flex items-start gap-1.5 self-end text-xs text-amber-700 md:col-span-2"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Stock change will be logged as an adjustment in stock history.</p>
+                          <p className="min-[380px]:col-span-2 flex items-start gap-1.5 self-end text-xs text-amber-700 md:col-span-2"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Stock change will be logged as an adjustment in stock history.</p>
                         )}
                       </div>
                     </fieldset>
@@ -302,10 +302,12 @@ function ProductFormInner({ product }) {
           </div>
         </div>
 
-        <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-          <p className="mr-auto text-xs text-muted">{isDirty ? 'You have unsaved changes' : 'No changes yet'}</p>
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button type="submit" icon={Save} loading={isSubmitting}>{isEdit ? 'Save Changes' : 'Save Product'}</Button>
+        <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-col gap-2 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:justify-end sm:px-6 lg:-mx-8 lg:px-8">
+          <p className="text-xs text-muted sm:mr-auto">{isDirty ? 'You have unsaved changes' : 'No changes yet'}</p>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onCancel} className="flex-1 sm:flex-none">Cancel</Button>
+            <Button type="submit" icon={Save} loading={isSubmitting} className="flex-1 sm:flex-none">{isEdit ? 'Save Changes' : 'Save Product'}</Button>
+          </div>
         </div>
       </form>
     </>

@@ -144,7 +144,7 @@ export default function Login() {
                   </button>
                 </div>
               </Field>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Checkbox label="Remember Me" {...rememberField} />
                 <button type="button" onClick={() => { setResetEmail(getValues('email') || ''); setResetState({ busy: false, message: '' }); setForgot(true) }} className="text-sm font-medium text-accent hover:underline">Forgot Password?</button>
               </div>

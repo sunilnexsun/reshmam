@@ -53,7 +53,7 @@ export default function ConnectionPanel({ config, canManage }) {
   const verifyToken = watch('verifyToken')
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,360px)_1fr]">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
       <div className="space-y-6">
         <Card>
           <div className="flex items-start justify-between gap-3">
@@ -75,9 +75,9 @@ export default function ConnectionPanel({ config, canManage }) {
             </div>
           </div>
           <dl className="mt-4 space-y-1.5 text-xs">
-            <div className="flex justify-between gap-2"><dt className="text-muted">Business phone</dt><dd className="font-medium">{config.businessPhone || '—'}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-muted">API version</dt><dd className="font-medium">{config.apiVersion}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-muted">Last checked</dt><dd className="font-medium">{config.lastChecked ? dateTime(config.lastChecked) : 'Never'}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="shrink-0 text-muted">Business phone</dt><dd className="min-w-0 truncate font-medium">{config.businessPhone || '—'}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="shrink-0 text-muted">API version</dt><dd className="min-w-0 font-medium">{config.apiVersion}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="shrink-0 text-muted">Last checked</dt><dd className="min-w-0 truncate font-medium">{config.lastChecked ? dateTime(config.lastChecked) : 'Never'}</dd></div>
           </dl>
           <Button variant="outline" icon={RefreshCw} className="mt-4 w-full" onClick={onTest} disabled={!canManage}>Test connection</Button>
           {result && (

@@ -40,7 +40,7 @@ export function Card({ title, subtitle, actions, children, className, bodyClassN
   return (
     <section className={cn('card min-w-0', className)} {...rest}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="min-w-0">
             {title && <h2 className="text-[15px] font-semibold text-ink">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
@@ -48,7 +48,7 @@ export function Card({ title, subtitle, actions, children, className, bodyClassN
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={bodyClassName ?? 'p-5'}>{children}</div>
+      <div className={bodyClassName ?? 'p-4 sm:p-5'}>{children}</div>
     </section>
   )
 }
@@ -111,7 +111,7 @@ export const Select = forwardRef(function Select({ options = [], placeholder, cl
 /** Compact select for toolbars: <FilterSelect label="Branch" value onChange options /> */
 export function FilterSelect({ label, value, onChange, options, className, allLabel }) {
   return (
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={cn('input h-9 w-auto min-w-[9rem] pr-8 text-[13px]', className)}>
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={cn('input h-9 w-full min-w-0 pr-8 text-[13px] sm:w-auto sm:min-w-[9rem]', className)}>
       {allLabel && <option value="all">{allLabel}</option>}
       {options.map((o) => typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -174,7 +174,7 @@ export function PageHeader({ title, subtitle, breadcrumbs = [], actions, classNa
             ))}
           </ol>
         </nav>
-        <h1 className="truncate text-2xl font-bold tracking-tight text-ink">{title}</h1>
+        <h1 className="break-words text-xl font-bold tracking-tight text-ink sm:truncate sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="no-print flex flex-wrap items-center gap-2">{actions}</div>}
@@ -222,9 +222,9 @@ export function InfoList({ items, className }) {
   return (
     <dl className={cn('divide-y divide-line text-sm', className)}>
       {items.filter(Boolean).map(([k, v]) => (
-        <div key={k} className="flex items-start justify-between gap-4 py-2.5">
+        <div key={k} className="flex items-start justify-between gap-3 py-2.5 sm:gap-4">
           <dt className="shrink-0 text-muted">{k}</dt>
-          <dd className="min-w-0 text-right font-medium break-words text-ink">{v ?? '—'}</dd>
+          <dd className="min-w-0 text-right font-medium [overflow-wrap:anywhere] text-ink">{v ?? '—'}</dd>
         </div>
       ))}
     </dl>

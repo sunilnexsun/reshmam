@@ -119,7 +119,7 @@ export default function Inventory() {
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <div className="min-w-0 flex-1 text-sm text-amber-900">
             <p className="font-semibold">{alerts.length - alertOut.length} item{alerts.length - alertOut.length === 1 ? '' : 's'} low on stock{alertOut.length > 0 && <> · <span className="text-red-700">{alertOut.length} out of stock</span></>}</p>
-            <p className="mt-0.5 truncate text-amber-800">{alerts.slice(0, 4).map((r) => `${r.productName} ${r.size} (${r.branchName.split(' – ')[0]}: ${r.stock})`).join(' · ')}{alerts.length > 4 ? ` · +${alerts.length - 4} more` : ''}</p>
+            <p className="mt-0.5 line-clamp-2 text-amber-800 sm:line-clamp-none sm:truncate">{alerts.slice(0, 4).map((r) => `${r.productName} ${r.size} (${r.branchName.split(' – ')[0]}: ${r.stock})`).join(' · ')}{alerts.length > 4 ? ` · +${alerts.length - 4} more` : ''}</p>
           </div>
           <Button size="sm" variant="outline" className="border-amber-300 bg-white" onClick={() => setParams((p) => { p.set('status', 'attention'); p.delete('tab'); return p }, { replace: true })}>Show items to restock</Button>
         </div>

@@ -35,16 +35,16 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="animate-fade absolute inset-0 bg-black/40" onClick={onClose} aria-hidden />
       <div ref={ref} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined}
-        className={cn('animate-toast relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl', SIZES[size], className)}>
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
+        className={cn('animate-toast relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl', SIZES[size], className)}>
+        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-ink">{title}</h2>
             {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
           </div>
-          <button type="button" data-close onClick={onClose} aria-label="Close dialog" className="-mr-1 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"><X className="h-5 w-5" /></button>
+          <button type="button" data-close onClick={onClose} aria-label="Close dialog" className="-mr-1 shrink-0 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"><X className="h-5 w-5" /></button>
         </header>
-        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3.5">{footer}</footer>}
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3 sm:px-5 sm:py-3.5">{footer}</footer>}
       </div>
     </div>,
     document.body,
@@ -137,7 +137,7 @@ export function Dropdown({ trigger, items, align = 'right', className, width = '
     <div ref={ref} className={cn('relative', className)}>
       {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, 'aria-haspopup': 'menu' })}
       {open && (
-        <div role="menu" className={cn('animate-fade absolute z-50 mt-1 rounded-xl border border-line bg-white p-1 shadow-lg', width, align === 'right' ? 'right-0' : 'left-0')}>
+        <div role="menu" className={cn('animate-fade absolute z-50 mt-1 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-white p-1 shadow-lg', width, align === 'right' ? 'right-0' : 'left-0')}>
           {items.filter(Boolean).map((it, i) => it.divider ? <div key={i} className="my-1 border-t border-line" /> : (
             <button key={i} role="menuitem" type="button" onClick={() => { setOpen(false); it.onClick?.() }}
               className={cn('flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm', it.danger ? 'text-red-600 hover:bg-red-50' : 'text-ink hover:bg-surface')}>

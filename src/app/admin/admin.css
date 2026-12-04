@@ -31,8 +31,8 @@
   textarea.input { @apply h-auto py-2; }
   .input-error { @apply border-red-400 focus:border-red-500 focus:ring-red-500/20; }
   .label { @apply mb-1.5 block text-[13px] font-medium text-ink; }
-  .th { @apply whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-muted; }
-  .td { @apply px-4 py-3 align-middle; }
+  .th { @apply whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted sm:px-4 sm:py-3; }
+  .td { @apply px-3 py-2.5 align-middle sm:px-4 sm:py-3; }
 }
 
 .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }

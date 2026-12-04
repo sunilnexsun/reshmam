@@ -121,7 +121,7 @@ export default function OrderDetails() {
                   <li key={s} className="relative flex flex-1 flex-col items-center text-center">
                     {i > 0 && <span className={cn('absolute top-4 right-1/2 h-0.5 w-full', i <= lastFlow ? 'bg-accent' : 'bg-line')} aria-hidden />}
                     <span className={cn('relative z-10 flex h-8 w-8 items-center justify-center rounded-full ring-4 ring-white', done ? 'bg-accent text-white' : 'bg-surface text-muted')}><Icon className="h-4 w-4" aria-hidden /></span>
-                    <span className={cn('mt-2 text-xs font-medium', done ? 'text-ink' : 'text-muted')}>{s}<span className="sr-only">{done ? ' (done)' : ' (not yet)'}</span></span>
+                    <span className={cn('mt-2 text-[11px] font-medium leading-tight sm:text-xs', done ? 'text-ink' : 'text-muted')}>{s}<span className="sr-only">{done ? ' (done)' : ' (not yet)'}</span></span>
                   </li>
                 )
               })}

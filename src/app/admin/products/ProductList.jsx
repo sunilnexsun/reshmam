@@ -150,7 +150,7 @@ export default function ProductList() {
       <Card bodyClassName="p-0">
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center">
           <SearchInput value={q} onChange={(v) => setParam('q', v)} placeholder="Search product name or SKU" className="lg:w-72" />
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ml-auto">
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ml-auto">
             <FilterSelect label="Category" value={category} onChange={(v) => setParam('category', v)} allLabel="All Categories" options={categoryOptions} className="w-full sm:w-auto" />
             <FilterSelect label="Branch" value={branch} onChange={(v) => setParam('branch', v)} allLabel="All Branches" options={db.branches.map((b) => ({ value: b.id, label: b.name }))} className="w-full sm:w-auto" />
             <FilterSelect label="Status" value={status} onChange={(v) => setParam('status', v)} allLabel="All Status" options={['Active', 'Inactive']} className="w-full sm:w-auto" />

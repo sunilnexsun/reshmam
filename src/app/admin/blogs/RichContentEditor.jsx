@@ -405,7 +405,7 @@ export default function RichContentEditor({
             onKeyDown={(e) => { if (e.key === 'Enter') applyLink(e) }}
             placeholder="https://reshmam.com/products"
             autoFocus
-            className="h-8 min-w-[200px] flex-1 rounded-md border border-line bg-white px-2.5 text-xs outline-none focus:border-accent"
+            className="h-8 w-full min-w-0 rounded-md border border-line bg-white px-2.5 text-xs outline-none focus:border-accent sm:min-w-[200px] sm:flex-1"
           />
           <input
             type="text"
@@ -413,7 +413,7 @@ export default function RichContentEditor({
             onChange={(e) => setLinkLabel(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') applyLink(e) }}
             placeholder="Link text (optional)"
-            className="h-8 w-44 rounded-md border border-line bg-white px-2.5 text-xs outline-none focus:border-accent"
+            className="h-8 w-full min-w-0 rounded-md border border-line bg-white px-2.5 text-xs outline-none focus:border-accent sm:w-44"
           />
           <button
             type="button"

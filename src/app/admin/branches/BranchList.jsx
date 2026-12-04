@@ -128,9 +128,9 @@ export default function BranchList() {
                   <li className="flex items-center gap-2"><UserRound className="h-3.5 w-3.5 shrink-0" />Manager: <span className="font-medium text-ink">{b.manager || '—'}</span></li>
                 </ul>
                 <dl className="mt-4 grid grid-cols-3 divide-x divide-line border-t border-line text-center">
-                  <div className="px-2 py-3"><dt className="text-[11px] text-muted">Products</dt><dd className="mt-0.5 font-semibold">{num(b.products)}</dd></div>
-                  <div className="px-2 py-3"><dt className="text-[11px] text-muted">Stock units</dt><dd className="mt-0.5 font-semibold">{num(b.stock)}</dd></div>
-                  <div className="px-2 py-3"><dt className="text-[11px] text-muted">Revenue (month)</dt><dd className="mt-0.5 truncate font-semibold">{inr(b.monthRevenue)}</dd></div>
+                  <div className="min-w-0 px-2 py-3"><dt className="text-[11px] leading-tight text-muted">Products</dt><dd className="mt-0.5 text-sm font-semibold sm:text-base">{num(b.products)}</dd></div>
+                  <div className="min-w-0 px-2 py-3"><dt className="text-[11px] leading-tight text-muted">Stock units</dt><dd className="mt-0.5 text-sm font-semibold sm:text-base">{num(b.stock)}</dd></div>
+                  <div className="min-w-0 px-2 py-3"><dt className="text-[11px] leading-tight text-muted">Revenue (mo)</dt><dd className="mt-0.5 truncate text-sm font-semibold sm:text-base">{inr(b.monthRevenue)}</dd></div>
                 </dl>
                 <div className="mt-auto flex flex-wrap gap-2 border-t border-line p-3">
                   <Button size="sm" variant="secondary" icon={Eye} as="link" to={`/branches/${b.id}`} className="flex-1">View</Button>

@@ -44,7 +44,7 @@ function GlobalSearch() {
           if (e.key === 'Enter' && results[active]) go(results[active])
           if (e.key === 'Escape') setOpen(false)
         }}
-        className="input h-10 rounded-full border-transparent bg-surface pl-9 pr-14 [&::-webkit-search-cancel-button]:hidden" />
+        className="input h-10 rounded-full border-transparent bg-surface pl-9 pr-4 md:pr-14 [&::-webkit-search-cancel-button]:hidden" />
       <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 text-[10px] text-muted md:block">Ctrl K</kbd>
       {open && q.trim().length >= 2 && (
         <div className="animate-fade absolute inset-x-0 top-full z-50 mt-2 max-h-96 overflow-y-auto rounded-xl border border-line bg-white p-1.5 shadow-xl">

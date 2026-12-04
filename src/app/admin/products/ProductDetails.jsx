@@ -105,7 +105,7 @@ export default function ProductDetails() {
           {canManage && <Button variant="danger-outline" icon={Trash2} onClick={onDelete}>Delete</Button>}
         </>} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_1fr]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-6">
           <Card bodyClassName="p-4">
             <div className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-line bg-surface">

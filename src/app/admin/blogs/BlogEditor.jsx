@@ -297,7 +297,7 @@ function BlogEditorForm({ blog, allBlogs, canManage, toast, navigate }) {
     <div className="space-y-5">
       {/* Top Action Bar matching screenshot */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <Link
             to="/blogs"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition hover:text-primary"
@@ -388,7 +388,7 @@ function BlogEditorForm({ blog, allBlogs, canManage, toast, navigate }) {
             </Field>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1 sm:gap-2">
                 <label className="text-[13px] font-medium text-ink">
                   Blog Content <span className="text-red-500">*</span>
                 </label>

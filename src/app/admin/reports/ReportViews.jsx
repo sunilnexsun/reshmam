@@ -21,7 +21,7 @@ function HBar({ data, money = true, height, name = 'Revenue' }) {
       <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, left: 0, bottom: 0 }} barCategoryGap="28%">
         <CartesianGrid stroke="#EDF1EF" horizontal={false} />
         <XAxis type="number" {...AXIS} tickFormatter={money ? moneyAxis : num} allowDecimals={false} />
-        <YAxis type="category" dataKey="name" {...AXIS} width={128} tickFormatter={(v) => short(v)} />
+        <YAxis type="category" dataKey="name" {...AXIS} width={112} tickFormatter={(v) => short(v, 15)} />
         <Tooltip content={<ChartTooltip money={money} />} cursor={{ fill: 'rgba(6,78,59,0.05)' }} />
         <Bar dataKey="value" name={name} radius={[0, 4, 4, 0]} maxBarSize={22} fill={SERIES[0]} isAnimationActive={false}>
           {data.map((d) => <Cell key={d.name} fill={d.color || SERIES[0]} />)}
@@ -32,9 +32,9 @@ function HBar({ data, money = true, height, name = 'Revenue' }) {
 }
 
 const Tile = ({ label, value, hint }) => (
-  <div className="rounded-lg border border-line bg-surface/50 p-3">
+  <div className="min-w-0 rounded-lg border border-line bg-surface/50 p-3">
     <p className="text-xs text-muted">{label}</p>
-    <p className="mt-0.5 text-lg font-bold text-ink">{value}</p>
+    <p className="mt-0.5 truncate text-base font-bold text-ink sm:text-lg">{value}</p>
     {hint && <p className="text-[11px] text-muted">{hint}</p>}
   </div>
 )

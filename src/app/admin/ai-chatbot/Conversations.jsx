@@ -62,7 +62,7 @@ export default function Conversations({ canManage }) {
   }
 
   return (
-    <div className="grid min-h-[560px] lg:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="grid min-h-[460px] lg:min-h-[560px] lg:grid-cols-[340px_minmax(0,1fr)]">
       <div className={cn('min-w-0 border-line lg:border-r', conv && 'hidden lg:block')}>
         <div className="space-y-2 border-b border-line p-3">
           <SearchInput value={q} onChange={setQ} placeholder="Search name, phone or message" />
