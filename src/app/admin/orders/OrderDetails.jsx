@@ -13,6 +13,7 @@ import { addressLines, allowedNext, canRefund, gstBreakdown, isCod, itemLineTota
 import { resolveInvoiceLogo } from './invoiceLogo'
 import { downloadInvoicePdf } from './invoicePdf'
 import InvoicePrint from './InvoicePrint'
+import ShiprocketPanel from './ShiprocketPanel'
 import UpdateStatusModal from './UpdateStatusModal'
 import RefundModal from './RefundModal'
 
@@ -129,6 +130,8 @@ export default function OrderDetails() {
             {offFlow && <p className={cn('mt-4 rounded-lg px-3 py-2 text-center text-sm font-medium', order.status === 'Cancelled' ? 'bg-red-50 text-red-700' : 'bg-teal-50 text-teal-700')}>This order was {order.status.toLowerCase()} on {dateTime(order.timeline.findLast((t) => t.status === order.status)?.at)}.</p>}
           </Card>
 
+          <ShiprocketPanel order={order} canManage={canManage} />
+
           <Card title="Order Items" subtitle={`${order.items.length} product${order.items.length > 1 ? 's' : ''} · ${order.items.reduce((s, i) => s + i.qty, 0)} units`} bodyClassName="p-0">
             <div className="scroll-thin overflow-x-auto">
               <table className="w-full text-sm">
@@ -217,7 +220,11 @@ export default function OrderDetails() {
             <InfoList className="mt-3 border-t border-line" items={[
               ['Fulfilled by', branch?.name],
               ['Courier', order.courier || '—'],
-              ['Tracking no.', order.trackingNumber ? <span key="t" className="font-mono">{order.trackingNumber}</span> : '—'],
+              ['Tracking no.', order.trackingNumber ? (
+                order.shiprocket?.trackUrl
+                  ? <a key="t" href={order.shiprocket.trackUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-primary underline">{order.trackingNumber}</a>
+                  : <span key="t" className="font-mono">{order.trackingNumber}</span>
+              ) : '—'],
             ]} />
           </Card>
 
@@ -242,7 +249,7 @@ export default function OrderDetails() {
                   </li>
                 ))}
               </ul>
-              {refunds.some((r) => r.status === 'Pending gateway') && <DemoNote className="mt-3">“Pending gateway” refunds are recorded only. The money is returned through Razorpay once the backend is connected and confirms the refund.</DemoNote>}
+              {refunds.some((r) => r.status === 'Pending gateway') && <DemoNote className="mt-3">“Pending gateway” refunds are recorded only. The money is returned through Cashfree once the backend is connected and confirms the refund.</DemoNote>}
             </Card>
           )}
 

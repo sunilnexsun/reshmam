@@ -30,7 +30,7 @@ export const BRANDS = ['Velum Mayilum', 'Reshmam', 'Mayil', 'Jothi']
 export const UNIT_TYPES = ['Bottle', 'Can', 'Pouch', 'Pack', 'Bag', 'Jar']
 export const ORDER_STATUSES = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned']
 export const PAYMENT_STATUSES = ['Paid', 'Pending', 'Failed', 'Refunded', 'Partially Refunded']
-export const PAYMENT_METHODS = ['UPI (Razorpay)', 'Card (Razorpay)', 'Net Banking (Razorpay)', 'Cash on Delivery']
+export const PAYMENT_METHODS = ['UPI (Cashfree)', 'Card (Cashfree)', 'Net Banking (Cashfree)', 'Cash on Delivery']
 export const STOCK_MOVEMENT_TYPES = ['Stock In', 'Stock Out', 'Purchase Entry', 'Adjustment', 'Damaged', 'Transfer In', 'Transfer Out', 'Order', 'Return']
 export const PERMISSION_MODULES = ['dashboard', 'products', 'categories', 'brands', 'orders', 'prices', 'inventory', 'branches', 'customers', 'marketing', 'whatsapp', 'chatbot', 'reports', 'settings']
 
@@ -384,8 +384,9 @@ export function buildSeed(now = Date.now()) {
     company: { legalName: 'P. Kaliappan and Sons', brand: 'RESHMAM', tagline: 'Pure. Traditional. Trusted.', address: '6/104 Main Road, Lakshmipuram', city: 'Kovilpatti', state: 'Tamil Nadu', pincode: '628502', phone: '+91 97877 22272', mobile: '97877 22272', email: 'info.peekaesons@gmail.com', gstin: '', fssai: '', logo: '' },
     notifications: { newOrder: true, lowStock: true, outOfStock: true, newCustomer: false, paymentFailed: true, refundRequest: true, dailySummary: false, channels: { email: true, whatsapp: false, inApp: true } },
     tax: { gstEnabled: true, defaultGst: 5, gstin: '', placeOfSupply: 'Tamil Nadu', invoicePrefix: 'INV-', hsnOnInvoice: true },
-    payment: { razorpayEnabled: false, razorpayKeyId: '', razorpayMode: 'Test', webhookSecretSet: false, codEnabled: true, codMaxOrder: 5000, upiId: '' },
-    shipping: { freeThreshold: 1499, tamilNaduFee: 60, restOfIndiaFee: 120, dispatchDays: '1–2 working days', couriers: 'Professional Couriers, ST Courier, India Post, DTDC', pickupAvailable: true },
+    payment: { cashfreeEnabled: true, codEnabled: true, codMaxOrder: 5000 },
+    shipping: { freeThreshold: 1499, tamilNaduFee: 60, restOfIndiaFee: 120, dispatchDays: '1–2 working days', couriers: 'Shiprocket, Professional Couriers, ST Courier, India Post, DTDC', pickupAvailable: true },
+    shiprocket: { enabled: true, pickupLocation: 'Primary', pickupPincode: '628502', defaultWeightKg: 1, lengthCm: 18, breadthCm: 14, heightCm: 12, useLiveRatesAtCheckout: false, autoSyncTracking: true },
     users: [
       { id: 'u_1', name: 'Reshmam Admin', email: 'admin@reshmam.com', password: 'Admin@123', role: 'Admin', branchId: 'all', phone: '+91 98765 43210', status: 'Active', lastLogin: '', avatar: '' },
       { id: 'u_2', name: 'Murugan K', email: 'manager@reshmam.com', password: 'Manager@123', role: 'Manager', branchId: 'br_vm', phone: '', status: 'Active', lastLogin: iso(ago(1)), avatar: '' },

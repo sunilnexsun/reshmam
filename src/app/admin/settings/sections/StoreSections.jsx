@@ -96,7 +96,7 @@ const NOTIFY = [
   ['lowStock', 'Low stock', 'When a variant falls to its alert level'],
   ['outOfStock', 'Out of stock', 'When a variant reaches zero'],
   ['newCustomer', 'New customer', 'When someone registers on the store'],
-  ['paymentFailed', 'Payment failed', 'When a Razorpay payment fails'],
+  ['paymentFailed', 'Payment failed', 'When a Cashfree payment fails'],
   ['refundRequest', 'Refund / return request', 'When a customer asks for a refund or return'],
   ['dailySummary', 'Daily sales summary', 'A summary of yesterday’s orders and revenue'],
 ]

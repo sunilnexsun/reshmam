@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, CheckCircle2, Clock, Loader2 } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Clock, ExternalLink, Loader2, MapPin, Truck } from "lucide-react";
 import { statusLabel, stepIndex, trackingSteps } from "@storefront/_lib/order-status";
 import { formatINR } from "@storefront/_lib/pricing";
 import { cart } from "@storefront/_lib/store";
@@ -21,6 +21,17 @@ export type OrderView = {
   total: number;
   createdAt: string;
   customerName?: string;
+  courier?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  shiprocket?: {
+    awbCode?: string;
+    courierName?: string;
+    currentStatus?: string;
+    etd?: string;
+    trackUrl?: string;
+    scans?: { date: string; status: string; activity: string; location: string }[];
+  };
   items: { product_name: string; variant_label: string; quantity: number; line_total_inr: number }[];
 };
 
@@ -80,6 +91,60 @@ export function OrderDetails({ order }: { order: OrderView }) {
         </div>
       </dl>
       <TrackingTimeline status={order.status} />
+      {(order.trackingNumber || order.courier || order.shiprocket?.awbCode) && (
+        <div className="mt-5 rounded-xl border border-beige-300 bg-beige-50/70 p-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-semibold text-forest-900">
+              <Truck className="h-4 w-4 text-leaf-600" aria-hidden />
+              <span>Shipment &amp; Courier Tracking</span>
+            </div>
+            {order.trackingUrl && (
+              <a
+                href={order.trackingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-md border border-forest-800/20 bg-white px-2.5 py-1 text-xs font-semibold text-forest-800 transition hover:bg-forest-800 hover:text-white"
+              >
+                Live Track <ExternalLink className="h-3 w-3" aria-hidden />
+              </a>
+            )}
+          </div>
+          <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+            <div>
+              <dt className="text-ink-soft">Courier Partner</dt>
+              <dd className="font-semibold text-forest-900">{order.courier || order.shiprocket?.courierName || "Assigned Courier"}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-soft">AWB / Tracking No.</dt>
+              <dd className="font-mono font-semibold text-forest-900">{order.trackingNumber || order.shiprocket?.awbCode || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-ink-soft">{order.shiprocket?.etd ? "Estimated Delivery" : "Courier Status"}</dt>
+              <dd className="font-semibold text-forest-900">
+                {order.shiprocket?.etd || order.shiprocket?.currentStatus || statusLabel(order.status)}
+              </dd>
+            </div>
+          </dl>
+          {order.shiprocket?.scans && order.shiprocket.scans.length > 0 && (
+            <div className="mt-3 border-t border-beige-300/80 pt-3">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-soft">Recent Tracking Scans</p>
+              <ul className="max-h-44 space-y-2 overflow-y-auto pr-1 text-xs">
+                {order.shiprocket.scans.slice(0, 8).map((scan, idx) => (
+                  <li key={`${scan.date}-${idx}`} className="flex items-start gap-2">
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-600" aria-hidden />
+                    <div className="min-w-0">
+                      <p className="font-medium text-forest-900">{scan.activity || scan.status}</p>
+                      <p className="text-[11px] text-ink-soft">
+                        {[scan.location, scan.date].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
       <ul className="mt-5 divide-y divide-beige-300 border-y border-beige-300 text-sm">
         {order.items.map((i, idx) => (
           <li key={idx} className="flex justify-between py-2">

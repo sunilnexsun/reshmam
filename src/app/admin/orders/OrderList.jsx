@@ -125,7 +125,7 @@ export default function OrderList() {
       </div>
     ) },
     { key: 'total', label: 'Total', sortable: true, align: 'right', render: (o) => <span className="font-semibold whitespace-nowrap">{inr(o.total)}</span> },
-    { key: 'paymentStatus', label: 'Payment', sortable: true, render: (o) => <div><StatusBadge status={o.paymentStatus} /><p className="mt-0.5 text-[11px] whitespace-nowrap text-muted">{o.paymentMethod.replace(' (Razorpay)', '').replace('Cash on Delivery', 'COD')}</p></div> },
+    { key: 'paymentStatus', label: 'Payment', sortable: true, render: (o) => <div><StatusBadge status={o.paymentStatus} /><p className="mt-0.5 text-[11px] whitespace-nowrap text-muted">{o.paymentMethod.replace(/ \((Razorpay|Cashfree)\)/, '').replace('Cash on Delivery', 'COD')}</p></div> },
     { key: 'status', label: 'Status', sortable: true, render: (o) => <StatusBadge status={o.status} /> },
     { key: 'createdAt', label: 'Date', sortable: true, render: (o) => <div className="whitespace-nowrap"><p>{date(o.createdAt)}</p><p className="text-xs text-muted">{new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p></div> },
     { key: 'actions', label: 'Actions', align: 'right', render: (o) => (

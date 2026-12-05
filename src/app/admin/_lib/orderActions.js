@@ -1,6 +1,6 @@
 // Orders module — extra domain actions (kept separate from store.js so modules don't collide).
 // Backend phase: replace the body of recordOrderRefund with a call to the backend, which must call
-// the Razorpay Refunds API and only mark the refund "Processed" after the gateway confirms it.
+// the Cashfree Refunds API and only mark the refund "Processed" after the gateway confirms it.
 import { getActor, getState, logActivity, setState } from './store'
 import { uid } from './format'
 
@@ -8,7 +8,7 @@ const now = () => new Date().toISOString()
 
 /**
  * Records a (possibly partial, possibly repeated) refund against an order.
- * - Online (Razorpay) payments → status "Pending gateway": NO money moves from the browser.
+ * - Online (Cashfree) payments → status "Pending gateway": NO money moves from the browser.
  * - Cash on Delivery → status "Manual": the store refunds the customer by cash / bank transfer itself.
  * Keeps `order.refund` as the cumulative summary (read by other modules) and `order.refunds` as history.
  */
@@ -23,7 +23,7 @@ export function recordOrderRefund(orderId, { amount, reason, reference = '' }) {
   if (!reason?.trim()) throw new Error('Enter a reason for the refund.')
   const cod = o.paymentMethod === 'Cash on Delivery'
   const status = cod ? 'Manual' : 'Pending gateway'
-  const entry = { id: uid('rf'), amount, reason: reason.trim(), reference: reference.trim(), method: cod ? 'Manual (cash / bank transfer)' : 'Razorpay', status, by: getActor(), at: now() }
+  const entry = { id: uid('rf'), amount, reason: reason.trim(), reference: reference.trim(), method: cod ? 'Manual (cash / bank transfer)' : 'Cashfree', status, by: getActor(), at: now() }
   const total = Math.round((already + amount) * 100) / 100
   const full = total >= o.total
   setState((s) => ({
@@ -33,7 +33,7 @@ export function recordOrderRefund(orderId, { amount, reason, reference = '' }) {
       paymentStatus: full ? 'Refunded' : 'Partially Refunded',
       refunds: [...(x.refunds || legacyRefunds(x)), entry],
       refund: { amount: total, reason: entry.reason, status, refId: x.refund?.refId || '', at: entry.at },
-      timeline: [...x.timeline, { status: x.status, event: 'refund', note: `Refund of ₹${amount} recorded (${cod ? 'manual – COD' : 'pending Razorpay'}) — ${entry.reason}`, at: entry.at, by: getActor() }],
+      timeline: [...x.timeline, { status: x.status, event: 'refund', note: `Refund of ₹${amount} recorded (${cod ? 'manual – COD' : 'pending Cashfree'}) — ${entry.reason}`, at: entry.at, by: getActor() }],
       updatedAt: entry.at,
     } : x)),
   }))
@@ -45,6 +45,6 @@ export function recordOrderRefund(orderId, { amount, reason, reference = '' }) {
 export function legacyRefunds(o) {
   if (o.refunds) return o.refunds
   if (!o.refund) return []
-  return [{ id: `${o.id}_rf0`, amount: o.refund.amount, reason: o.refund.reason, reference: o.refund.refId || '', method: o.paymentMethod === 'Cash on Delivery' ? 'Manual (cash / bank transfer)' : 'Razorpay', status: o.refund.status, by: 'Admin', at: o.refund.at }]
+  return [{ id: `${o.id}_rf0`, amount: o.refund.amount, reason: o.refund.reason, reference: o.refund.refId || '', method: o.paymentMethod === 'Cash on Delivery' ? 'Manual (cash / bank transfer)' : 'Cashfree', status: o.refund.status, by: 'Admin', at: o.refund.at }]
 }
 export const refundedAmount = (o) => legacyRefunds(o).reduce((s, r) => s + Number(r.amount || 0), 0)

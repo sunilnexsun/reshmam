@@ -5,8 +5,8 @@ import { PageHeader } from '@admin/_components/ui'
 import { useAuth } from '@admin/_lib/auth'
 import { cn } from '@admin/_lib/format'
 import { ProfileSettings, PasswordSettings } from './sections/AccountSections'
-import { PaymentSettings, ShippingSettings, TaxSettings } from './sections/CommerceSections'
-import { AiSettings, DangerZone, FirebaseSettings, WhatsAppApiSettings } from './sections/IntegrationSections'
+import { PaymentSettings, TaxSettings } from './sections/CommerceSections'
+import { AiSettings, DangerZone, FirebaseSettings, ShiprocketSettings, WhatsAppApiSettings } from './sections/IntegrationSections'
 import { CompanySettings, GeneralSettings, LogoSettings, NotificationSettings } from './sections/StoreSections'
 import { RolesSettings, UsersSettings } from './sections/TeamSections'
 
@@ -28,10 +28,10 @@ const GROUPS = [
     { id: 'notifications', label: 'Notifications', icon: Bell, C: NotificationSettings },
     { id: 'tax', label: 'Tax & GST', icon: Receipt, C: TaxSettings },
     { id: 'payment', label: 'Payment', icon: CreditCard, C: PaymentSettings },
-    { id: 'shipping', label: 'Shipping', icon: Truck, C: ShippingSettings },
   ] },
   { label: 'Integrations', items: [
     { id: 'firebase', label: 'Firebase Cloud DB', icon: Database, C: FirebaseSettings },
+    { id: 'shiprocket', label: 'Shiprocket', icon: Truck, C: ShiprocketSettings },
     { id: 'whatsapp', label: 'WhatsApp API', icon: MessageCircle, C: WhatsAppApiSettings },
     { id: 'ai', label: 'AI Configuration', icon: Bot, C: AiSettings },
   ] },

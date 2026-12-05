@@ -15,6 +15,25 @@ export type OrderRowItem = {
   total?: number;
 };
 
+export type OrderScan = {
+  date: string;
+  status: string;
+  activity: string;
+  location: string;
+};
+
+export type OrderShiprocketInfo = {
+  shiprocketOrderId?: number;
+  shipmentId?: number;
+  awbCode?: string;
+  courierName?: string;
+  currentStatus?: string;
+  etd?: string;
+  trackUrl?: string;
+  scans?: OrderScan[];
+  lastSyncedAt?: string;
+};
+
 /** An order document from Firestore. Field names vary between the storefront and the admin panel. */
 export type OrderRow = {
   id?: string;
@@ -41,6 +60,9 @@ export type OrderRow = {
   createdAt?: string;
   access_token?: string;
   accessToken?: string;
+  courier?: string;
+  trackingNumber?: string;
+  shiprocket?: OrderShiprocketInfo;
   items?: OrderRowItem[];
 };
 
@@ -55,6 +77,12 @@ export function orderCustomer(row: OrderRow) {
 
 export function toOrderView(row: OrderRow) {
   const cust = orderCustomer(row);
+  const sr = row.shiprocket && typeof row.shiprocket === "object" ? row.shiprocket : undefined;
+  const trackingNumber = sr?.awbCode || row.trackingNumber || undefined;
+  const courier = sr?.courierName || row.courier || undefined;
+  const trackingUrl =
+    sr?.trackUrl || (trackingNumber ? `https://shiprocket.co/tracking/${encodeURIComponent(trackingNumber)}` : undefined);
+
   return {
     orderNumber: row.order_number || row.number,
     status: row.status || "Pending",
@@ -67,6 +95,19 @@ export function toOrderView(row: OrderRow) {
     total: Number(row.total_inr || row.total || 0),
     createdAt: row.created_at || row.createdAt || new Date().toISOString(),
     customerName: cust.name,
+    courier,
+    trackingNumber,
+    trackingUrl,
+    shiprocket: sr
+      ? {
+          awbCode: sr.awbCode,
+          courierName: sr.courierName,
+          currentStatus: sr.currentStatus,
+          etd: sr.etd,
+          trackUrl: sr.trackUrl,
+          scans: Array.isArray(sr.scans) ? sr.scans : [],
+        }
+      : undefined,
     items: (row.items || []).map((item) => {
       const qty = item.quantity ?? item.qty ?? 1;
       const lineTotal = item.line_total ?? item.subtotal ?? item.total ?? (item.price ? item.price * qty : 0);

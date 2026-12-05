@@ -13,25 +13,30 @@ export const trackingSteps = [
 
 /** Index of the current step for a database status, or -1 when the order isn't in the delivery flow. */
 export function stepIndex(status: string) {
+  const key = String(status || "").trim().toLowerCase().replace(/\s+/g, "_");
   const map: Record<string, number> = {
+    pending: 0,
     placed: 0,
     paid: 0,
     processing: 1,
     packed: 2,
     shipped: 3,
+    in_transit: 3,
     out_for_delivery: 4,
     delivered: 5,
   };
-  return map[status] ?? -1;
+  return map[key] ?? -1;
 }
 
 export const otherStatusLabels: Record<string, string> = {
   pending_payment: "Awaiting payment",
   payment_failed: "Payment failed",
   cancelled: "Cancelled",
+  returned: "Returned",
 };
 
 export function statusLabel(status: string) {
-  const i = stepIndex(status);
-  return i >= 0 ? trackingSteps[i].label : (otherStatusLabels[status] ?? status);
+  const key = String(status || "").trim().toLowerCase().replace(/\s+/g, "_");
+  const i = stepIndex(key);
+  return i >= 0 ? trackingSteps[i].label : (otherStatusLabels[key] ?? status);
 }

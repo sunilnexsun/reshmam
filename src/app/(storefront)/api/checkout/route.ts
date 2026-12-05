@@ -5,6 +5,8 @@ import { clientIp, cashfreeConfig, razorpayConfig, rateLimit } from "@storefront
 import { fetchLiveVariants, fetchDynamicProducts } from "@storefront/_lib/server/catalogue";
 import { createOrder, markOrderFailed, OutOfStockError } from "@storefront/_lib/server/orders";
 import { validateAndCalculateCoupon } from "@storefront/_lib/server/coupons";
+import { getDynamicPaymentSettings } from "@storefront/_lib/server/payment-settings";
+import { quoteCheckoutShipping } from "@storefront/_lib/server/shipping";
 import { createCashfreeOrder } from "@/lib/cashfree";
 import { bearerToken, verifyIdToken } from "@/lib/firebase-admin";
 import { updateDocData } from "@storefront/_lib/server/firestore-store";
@@ -59,15 +61,31 @@ export async function POST(req: Request) {
 
   const cf = cashfreeConfig();
   const rzp = razorpayConfig();
+  const paymentRules = await getDynamicPaymentSettings();
 
-  if (input.paymentMethod === "online" && !cf && !rzp) {
+  if (input.paymentMethod === "online") {
+    if (!paymentRules.cashfreeEnabled) {
+      return NextResponse.json(
+        { ok: false, error: "Online payments are currently disabled. Please choose Cash on Delivery." },
+        { status: 400 },
+      );
+    }
+    if (!cf && !rzp) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "payments_not_configured",
+          error: "Cashfree payment gateway credentials are required. Please select Cash on Delivery or add CASHFREE_APP_ID & CASHFREE_SECRET_KEY in .env.local.",
+        },
+        { status: 503 },
+      );
+    }
+  }
+
+  if (input.paymentMethod === "cod" && !paymentRules.codEnabled) {
     return NextResponse.json(
-      {
-        ok: false,
-        code: "payments_not_configured",
-        error: "Cashfree payment gateway credentials are required. Please select Cash on Delivery or add CASHFREE_APP_ID & CASHFREE_SECRET_KEY in .env.local.",
-      },
-      { status: 503 },
+      { ok: false, error: "Cash on Delivery is currently unavailable. Please pay online." },
+      { status: 400 },
     );
   }
 
@@ -93,9 +111,36 @@ export async function POST(req: Request) {
       couponId = couponRes.coupon.id;
     }
 
-    const finalTotal = Math.max(0, pricing.subtotal - discount + pricing.shipping);
+    const shippingQuote = await quoteCheckoutShipping({
+      pincode: input.address.pincode,
+      state: input.address.state,
+      subtotal: pricing.subtotal,
+      cod: input.paymentMethod === "cod",
+      items: pricing.lines.map((l) => ({ variant_label: l.variantLabel, quantity: l.quantity })),
+    });
+    if (shippingQuote.source === "shiprocket" && !shippingQuote.serviceable) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Delivery to PIN code ${input.address.pincode} is currently unavailable via courier.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    const finalTotal = Math.max(0, pricing.subtotal - discount + shippingQuote.shippingFee);
+    if (input.paymentMethod === "cod" && paymentRules.codMaxOrder > 0 && finalTotal > paymentRules.codMaxOrder) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Cash on Delivery is available only for orders up to ₹${paymentRules.codMaxOrder.toLocaleString("en-IN")}. Please pay online.`,
+        },
+        { status: 400 },
+      );
+    }
     const finalPricing = {
       ...pricing,
+      shipping: shippingQuote.shippingFee,
       discount,
       total: finalTotal,
     };

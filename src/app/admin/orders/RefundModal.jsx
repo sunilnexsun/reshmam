@@ -20,7 +20,7 @@ export default function RefundModal({ open, order, onClose }) {
     const ok = await confirm({ title: 'Record refund?', tone: 'primary', confirmText: 'Record Refund',
       message: cod
         ? `Record a manual refund of ${inr(amount, true)} for ${order.number}. Pay the customer by cash or bank transfer yourself — nothing is sent from this panel.`
-        : `Record a refund of ${inr(amount, true)} for ${order.number}. It will stay "Pending gateway" until the backend processes it through Razorpay.` })
+        : `Record a refund of ${inr(amount, true)} for ${order.number}. It will stay "Pending gateway" until the backend processes it through Cashfree.` })
     if (!ok) return
     try {
       recordOrderRefund(order.id, { amount, reason: v.reason, reference: v.reference })
@@ -37,7 +37,7 @@ export default function RefundModal({ open, order, onClose }) {
         {cod ? (
           <DemoNote>This is a <b>Cash on Delivery</b> order, so there is no online payment to reverse. The refund is recorded as <b>Manual</b> — hand over the cash or make a bank/UPI transfer yourself and note its reference below.</DemoNote>
         ) : (
-          <DemoNote><b>No money is moved from this panel.</b> The refund is saved as <b>“Pending gateway”</b>. Once the backend is connected it must call the Razorpay Refunds API for payment <code className="font-mono">{order.paymentId || '—'}</code> and mark the refund Processed after Razorpay confirms it.</DemoNote>
+          <DemoNote><b>No money is moved from this panel.</b> The refund is saved as <b>“Pending gateway”</b>. Once the backend is connected it must call the Cashfree Refunds API for payment <code className="font-mono">{order.paymentId || '—'}</code> and mark the refund Processed after Cashfree confirms it.</DemoNote>
         )}
         <Field label="Refund Amount (₹)" required htmlFor="rf-amount" error={errors.amount} hint={`Up to ${inr(max, true)} can be refunded`}>
           <div className="flex gap-2">

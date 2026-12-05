@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Banknote, CreditCard, Info, Loader2, Lock, LogIn } from "lucide-react";
+import { AlertCircle, Banknote, CheckCircle2, CreditCard, Info, Loader2, Lock, LogIn, Truck } from "lucide-react";
 import { useCartLines } from "./useCartLines";
 import { OrderSummary } from "./CartView";
 import { checkoutSchema, fieldErrors, indianStates } from "@storefront/_lib/validation";
@@ -15,7 +15,7 @@ import { useCustomer } from "@storefront/_lib/customer-auth";
 import { toast } from "@storefront/_components/ui/Toaster";
 import { normalizeIndianMobile } from "@storefront/_lib/phone";
 
-type Status = { ordering: boolean; onlinePayments: boolean } | null;
+type Status = { ordering: boolean; onlinePayments: boolean; codEnabled?: boolean; codMaxOrder?: number } | null;
 
 /** The part of the Cashfree JS SDK this form uses. */
 type CashfreeInstance = {
@@ -70,6 +70,18 @@ export function CheckoutForm() {
   const { user, profile, loading: accountLoading } = useCustomer();
   const { open: openSignIn } = useSignInDialog();
   const [state, setState] = useState<string>(site.shipping.homeState);
+  const [pincode, setPincode] = useState<string>("");
+  const [deliveryQuote, setDeliveryQuote] = useState<{
+    checking: boolean;
+    serviceable?: boolean;
+    source?: "shiprocket" | "store_rules";
+    shippingFee?: number;
+    freeThreshold?: number;
+    estimatedDelivery?: string;
+    courierName?: string;
+    codAvailable?: boolean;
+    error?: string;
+  }>({ checking: false });
   const [method, setMethod] = useState<"online" | "cod">("online");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -88,12 +100,23 @@ export function CheckoutForm() {
   useEffect(() => {
     fetch("/api/checkout/status")
       .then((r) => r.json())
-      .then((s: { ordering: boolean; onlinePayments: boolean }) => {
+      .then((s: { ordering: boolean; onlinePayments: boolean; codEnabled?: boolean; codMaxOrder?: number }) => {
         setStatus(s);
-        if (!s.onlinePayments) setMethod("cod");
+        if (!s.onlinePayments && s.codEnabled !== false) setMethod("cod");
       })
-      .catch(() => setStatus({ ordering: false, onlinePayments: false }));
+      .catch(() => setStatus({ ordering: false, onlinePayments: false, codEnabled: true }));
   }, []);
+
+  const estimatedTotal = Math.max(0, subtotal - (appliedCoupon?.discount ?? 0) + (deliveryQuote.shippingFee ?? 0));
+  const codOverLimit = Boolean(status?.codMaxOrder && status.codMaxOrder > 0 && estimatedTotal > status.codMaxOrder);
+  const codDisabled = status !== null && (status.codEnabled === false || codOverLimit);
+  const onlineDisabled = status !== null && !status.onlinePayments;
+  const effectiveMethod: "online" | "cod" =
+    method === "cod" && codDisabled && !onlineDisabled
+      ? "online"
+      : method === "online" && onlineDisabled && !codDisabled
+        ? "cod"
+        : method;
 
   useEffect(() => {
     if (!appliedCoupon) return;
@@ -119,6 +142,42 @@ export function CheckoutForm() {
       active = false;
     };
   }, [subtotal]);
+
+  useEffect(() => {
+    const pin = pincode.replace(/\D/g, "");
+    if (!/^[1-9]\d{5}$/.test(pin)) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      setDeliveryQuote((prev) => ({ ...prev, checking: true, error: undefined }));
+      fetch("/api/shipping/serviceability", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pincode: pin,
+          state,
+          subtotal,
+          cod: method === "cod",
+          items: lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity })),
+        }),
+      })
+        .then((r) => r.json().catch(() => ({})))
+        .then((data) => {
+          if (!active) return;
+          if (data.ok && data.quote) {
+            setDeliveryQuote({ checking: false, ...data.quote });
+          } else {
+            setDeliveryQuote({ checking: false, error: data.error || "Could not verify PIN code delivery." });
+          }
+        })
+        .catch(() => {
+          if (active) setDeliveryQuote({ checking: false });
+        });
+    }, 300);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [pincode, state, subtotal, method, lines]);
 
   async function applyCoupon() {
     const code = couponInput.trim().toUpperCase();
@@ -200,7 +259,7 @@ export function CheckoutForm() {
         state: g("address.state"),
         pincode: g("address.pincode"),
       },
-      paymentMethod: method,
+      paymentMethod: effectiveMethod,
       couponCode: appliedCoupon?.code || undefined,
       items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
     };
@@ -410,8 +469,41 @@ export function CheckoutForm() {
             </div>
             <div>
               <label htmlFor="a-pin" className="text-sm font-medium">PIN code *</label>
-              <input id="a-pin" name="address.pincode" inputMode="numeric" autoComplete="postal-code" maxLength={6} {...field("address.pincode")} />
+              <input
+                id="a-pin"
+                name="address.pincode"
+                inputMode="numeric"
+                autoComplete="postal-code"
+                maxLength={6}
+                {...field("address.pincode")}
+                onChange={(e) => {
+                  const val = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setPincode(val);
+                  if (val.length < 6) setDeliveryQuote({ checking: false });
+                }}
+              />
               {err("address.pincode")}
+              {deliveryQuote.checking && (
+                <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-soft">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Checking courier availability…
+                </p>
+              )}
+              {!deliveryQuote.checking && deliveryQuote.serviceable === true && (
+                <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-forest-800">
+                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-600" aria-hidden />
+                  <span>
+                    Deliverable · Est. {deliveryQuote.estimatedDelivery}
+                    {deliveryQuote.courierName ? ` (${deliveryQuote.courierName})` : ""}
+                    {!deliveryQuote.codAvailable && method === "cod" ? " · COD unavailable for this PIN" : ""}
+                  </span>
+                </p>
+              )}
+              {!deliveryQuote.checking && deliveryQuote.serviceable === false && (
+                <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-red-700">
+                  <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                  Delivery is currently not serviceable to PIN {pincode}. Please try a nearby PIN code.
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="a-state" className="text-sm font-medium">State *</label>
@@ -440,16 +532,27 @@ export function CheckoutForm() {
                 v: "online" as const,
                 icon: CreditCard,
                 t: "Pay online (Cashfree)",
-                d: status?.onlinePayments ? "UPI (GPay, PhonePe, Paytm), Cards, Net Banking" : "Available via Cash on Delivery",
-                disabled: status !== null && !status.onlinePayments,
+                d: !onlineDisabled ? "UPI (GPay, PhonePe, Paytm), Cards, Net Banking" : "Currently unavailable",
+                disabled: onlineDisabled,
               },
-              { v: "cod" as const, icon: Banknote, t: "Cash on Delivery", d: "Pay when your order arrives", disabled: false },
+              {
+                v: "cod" as const,
+                icon: Banknote,
+                t: "Cash on Delivery",
+                d:
+                  status?.codEnabled === false
+                    ? "Currently unavailable"
+                    : codOverLimit
+                      ? `Available up to ${formatINR(status?.codMaxOrder ?? 5000)}`
+                      : "Pay when your order arrives",
+                disabled: codDisabled,
+              },
             ].map(({ v, icon: Icon, t, d, disabled }) => (
               <label
                 key={v}
                 className={cn(
                   "flex cursor-pointer items-start gap-3 rounded-lg border p-4 has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-gold",
-                  method === v ? "border-forest-800 bg-leaf-100/50" : "border-beige-300",
+                  effectiveMethod === v ? "border-forest-800 bg-leaf-100/50" : "border-beige-300",
                   disabled && "cursor-not-allowed opacity-55",
                 )}
               >
@@ -457,7 +560,7 @@ export function CheckoutForm() {
                   type="radio"
                   name="paymentMethod"
                   value={v}
-                  checked={method === v}
+                  checked={effectiveMethod === v}
                   disabled={disabled}
                   onChange={() => setMethod(v)}
                   className="mt-1 accent-forest-800"
@@ -473,7 +576,16 @@ export function CheckoutForm() {
         </fieldset>
       </div>
 
-      <OrderSummary subtotal={subtotal} state={state} discount={appliedCoupon?.discount ?? 0} couponCode={appliedCoupon?.code}>
+      <OrderSummary
+        subtotal={subtotal}
+        state={state}
+        discount={appliedCoupon?.discount ?? 0}
+        couponCode={appliedCoupon?.code}
+        shippingOverride={deliveryQuote.shippingFee}
+        shippingEta={deliveryQuote.estimatedDelivery}
+        courierName={deliveryQuote.courierName}
+        freeThreshold={deliveryQuote.freeThreshold}
+      >
         <div className="mt-4 border-t border-beige-300 pt-4">
           <label htmlFor="coupon-code-input" className="block text-xs font-semibold uppercase tracking-wider text-forest-800">
             Have a coupon code?

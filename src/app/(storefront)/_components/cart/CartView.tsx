@@ -18,16 +18,25 @@ export function OrderSummary({
   state,
   discount = 0,
   couponCode,
+  shippingOverride,
+  shippingEta,
+  courierName,
+  freeThreshold,
   children,
 }: {
   subtotal: number;
   state?: string;
   discount?: number;
   couponCode?: string;
+  shippingOverride?: number;
+  shippingEta?: string;
+  courierName?: string;
+  freeThreshold?: number;
   children?: React.ReactNode;
 }) {
-  const shipping = shippingFee(subtotal, state);
-  const remaining = site.shipping.freeThreshold - subtotal;
+  const shipping = shippingOverride ?? shippingFee(subtotal, state);
+  const threshold = freeThreshold ?? site.shipping.freeThreshold;
+  const remaining = threshold - subtotal;
   const total = Math.max(0, subtotal - discount + shipping);
   return (
     <aside aria-label="Order summary" className="h-fit rounded-xl border border-beige-300/80 bg-white p-6 shadow-card lg:sticky lg:top-28">
@@ -47,6 +56,14 @@ export function OrderSummary({
           <dt className="text-ink-soft">Delivery {state ? `(${state})` : "(Tamil Nadu)"}</dt>
           <dd className="font-medium">{shipping === 0 ? "Free" : formatINR(shipping)}</dd>
         </div>
+        {shippingEta && (
+          <div className="flex justify-between text-xs text-ink-soft">
+            <dt>Estimated delivery</dt>
+            <dd className="text-right font-medium text-forest-900">
+              {shippingEta}{courierName ? ` · ${courierName}` : ""}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between border-t border-beige-300 pt-3 text-base">
           <dt className="font-semibold">Total</dt>
           <dd className="font-bold">{formatINR(total)}</dd>
