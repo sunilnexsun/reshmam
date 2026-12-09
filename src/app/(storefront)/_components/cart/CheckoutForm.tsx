@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Info, Loader2, Lock, LogIn, Truck } from "lucide-react";
 import { useCartLines } from "./useCartLines";
-import { OrderSummary } from "./CartView";
+import { OrderSummary, type CourierOptionView } from "./CartView";
+import { estimatePackageMetrics } from "@/lib/packaging";
 import { checkoutSchema, fieldErrors, indianStates } from "@storefront/_lib/validation";
 import { formatINR } from "@storefront/_lib/pricing";
 import { site } from "@storefront/_lib/site";
@@ -76,12 +77,16 @@ export function CheckoutForm() {
     serviceable?: boolean;
     source?: "shiprocket" | "store_rules";
     shippingFee?: number;
+    freeShippingApplied?: boolean;
     freeThreshold?: number;
     estimatedDelivery?: string;
+    courierId?: number;
     courierName?: string;
     codAvailable?: boolean;
+    couriers?: CourierOptionView[];
     error?: string;
   }>({ checking: false });
+  const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null);
   const [method, setMethod] = useState<"online" | "cod">("online");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -103,11 +108,38 @@ export function CheckoutForm() {
       .then((s: { ordering: boolean; onlinePayments: boolean; codEnabled?: boolean; codMaxOrder?: number }) => {
         setStatus(s);
         if (!s.onlinePayments && s.codEnabled !== false) setMethod("cod");
+        try {
+          const savedPin = sessionStorage.getItem("reshmam_pin") || "";
+          if (/^[1-9]\d{5}$/.test(savedPin)) setPincode((prev) => prev || savedPin);
+          const savedCourier = Number(sessionStorage.getItem("reshmam_courier") || 0);
+          if (savedCourier > 0) setSelectedCourierId((prev) => prev ?? savedCourier);
+        } catch {
+          // Ignore storage error
+        }
       })
       .catch(() => setStatus({ ordering: false, onlinePayments: false, codEnabled: true }));
   }, []);
 
-  const estimatedTotal = Math.max(0, subtotal - (appliedCoupon?.discount ?? 0) + (deliveryQuote.shippingFee ?? 0));
+  const packageMetrics = useMemo(
+    () => estimatePackageMetrics(lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity }))),
+    [lines],
+  );
+  const activeCourier = useMemo(() => {
+    const list = deliveryQuote.couriers || [];
+    if (!list.length) return null;
+    const chosenId = selectedCourierId ?? deliveryQuote.courierId;
+    return (chosenId ? list.find((c) => c.courierId === chosenId) : null) || list[0];
+  }, [deliveryQuote.couriers, deliveryQuote.courierId, selectedCourierId]);
+
+  const effectiveShippingFee = deliveryQuote.freeShippingApplied
+    ? 0
+    : (activeCourier?.totalCharge ?? deliveryQuote.shippingFee);
+  const effectiveEta = activeCourier?.estimatedDays
+    ? `${activeCourier.estimatedDays} days${activeCourier.etd ? ` (by ${activeCourier.etd})` : ""}`
+    : deliveryQuote.estimatedDelivery;
+  const effectiveCourierName = activeCourier?.name ?? deliveryQuote.courierName;
+
+  const estimatedTotal = Math.max(0, subtotal - (appliedCoupon?.discount ?? 0) + (effectiveShippingFee ?? 0));
   const codOverLimit = Boolean(status?.codMaxOrder && status.codMaxOrder > 0 && estimatedTotal > status.codMaxOrder);
   const codDisabled = status !== null && (status.codEnabled === false || codOverLimit);
   const onlineDisabled = status !== null && !status.onlinePayments;
@@ -260,6 +292,7 @@ export function CheckoutForm() {
         pincode: g("address.pincode"),
       },
       paymentMethod: effectiveMethod,
+      courierId: activeCourier?.courierId || undefined,
       couponCode: appliedCoupon?.code || undefined,
       items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
     };
@@ -476,10 +509,14 @@ export function CheckoutForm() {
                 autoComplete="postal-code"
                 maxLength={6}
                 {...field("address.pincode")}
+                value={pincode}
                 onChange={(e) => {
                   const val = e.target.value.replace(/\D/g, "").slice(0, 6);
                   setPincode(val);
                   if (val.length < 6) setDeliveryQuote({ checking: false });
+                  else {
+                    try { sessionStorage.setItem("reshmam_pin", val); } catch {}
+                  }
                 }}
               />
               {err("address.pincode")}
@@ -492,8 +529,8 @@ export function CheckoutForm() {
                 <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-forest-800">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-600" aria-hidden />
                   <span>
-                    Deliverable · Est. {deliveryQuote.estimatedDelivery}
-                    {deliveryQuote.courierName ? ` (${deliveryQuote.courierName})` : ""}
+                    Deliverable · Est. {effectiveEta}
+                    {effectiveCourierName ? ` (${effectiveCourierName})` : ""}
                     {!deliveryQuote.codAvailable && method === "cod" ? " · COD unavailable for this PIN" : ""}
                   </span>
                 </p>
@@ -505,6 +542,53 @@ export function CheckoutForm() {
                 </p>
               )}
             </div>
+            {!deliveryQuote.checking && deliveryQuote.serviceable && deliveryQuote.couriers && deliveryQuote.couriers.length > 0 && (
+              <div className="sm:col-span-2 rounded-lg border border-beige-300 bg-beige-100/35 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-forest-800">
+                  Delivery Options for PIN {pincode} ({deliveryQuote.couriers.length})
+                </p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {deliveryQuote.couriers.map((c) => {
+                    const chosen = activeCourier?.courierId === c.courierId;
+                    return (
+                      <label
+                        key={c.courierId}
+                        className={cn(
+                          "flex cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-3 py-2 text-xs transition",
+                          chosen ? "border-forest-800 ring-1 ring-forest-800/30" : "border-beige-300 hover:border-forest-800/40",
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="radio"
+                            name="checkoutCourier"
+                            checked={chosen}
+                            onChange={() => {
+                              setSelectedCourierId(c.courierId);
+                              try { sessionStorage.setItem("reshmam_courier", String(c.courierId)); } catch {}
+                            }}
+                            className="accent-forest-800"
+                          />
+                          <span className="min-w-0">
+                            <span className="block truncate font-semibold text-forest-900">{c.name}</span>
+                            <span className="text-[11px] text-ink-soft">
+                              {c.estimatedDays ? `${c.estimatedDays} days` : "Standard"}{c.etd ? ` · by ${c.etd}` : ""}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-bold text-forest-900">
+                          {deliveryQuote.freeShippingApplied ? (
+                            <span className="text-leaf-700">Free</span>
+                          ) : (
+                            formatINR(c.totalCharge)
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="sm:col-span-2">
               <label htmlFor="a-state" className="text-sm font-medium">State *</label>
               <select
@@ -581,10 +665,11 @@ export function CheckoutForm() {
         state={state}
         discount={appliedCoupon?.discount ?? 0}
         couponCode={appliedCoupon?.code}
-        shippingOverride={deliveryQuote.shippingFee}
-        shippingEta={deliveryQuote.estimatedDelivery}
-        courierName={deliveryQuote.courierName}
+        shippingOverride={effectiveShippingFee}
+        shippingEta={effectiveEta}
+        courierName={effectiveCourierName}
         freeThreshold={deliveryQuote.freeThreshold}
+        packageMetrics={packageMetrics}
       >
         <div className="mt-4 border-t border-beige-300 pt-4">
           <label htmlFor="coupon-code-input" className="block text-xs font-semibold uppercase tracking-wider text-forest-800">

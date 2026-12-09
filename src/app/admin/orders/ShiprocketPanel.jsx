@@ -6,25 +6,8 @@ import { Badge, Button, Card, DemoNote, Field, Input, Select, StatusBadge, useCo
 import { authHeader } from '@admin/_lib/firebase'
 import { updateOrder, updateOrderStatus, useDb } from '@admin/_lib/store'
 import { cn, dateTime, inr } from '@admin/_lib/format'
+import { estimatePackageMetrics } from '@/lib/packaging'
 import { awaitingPayment } from './orderUtils'
-
-function estimateWeightFromItems(items = [], fallback = 1) {
-  let total = 0
-  for (const it of items) {
-    const raw = String(it.size || it.variant_label || '').toLowerCase()
-    const m = raw.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|ltr)\b/)
-    let unitKg = 0.5
-    if (m) {
-      const val = Number(m[1])
-      if (m[2] === 'kg') unitKg = val
-      else if (m[2] === 'g') unitKg = val / 1000
-      else if (m[2] === 'l' || m[2] === 'ltr') unitKg = val * 1.05
-      else if (m[2] === 'ml') unitKg = (val / 1000) * 1.05
-    }
-    total += unitKg * Math.max(1, Number(it.qty || it.quantity || 1))
-  }
-  return String(Math.max(0.25, Math.round((total > 0 ? total : fallback) * 100) / 100))
-}
 
 async function callShiprocket(method, body, query = '') {
   const res = await fetch(`/api/admin/shiprocket${query}`, {
@@ -45,11 +28,17 @@ export default function ShiprocketPanel({ order, canManage }) {
   const confirm = useConfirm()
   const srCfg = db.settings?.shiprocket || {}
   const sr = order.shiprocket || {}
+  const estimated = estimatePackageMetrics(order.items || [], {
+    weightKg: srCfg.defaultWeightKg || 1,
+    lengthCm: srCfg.lengthCm || 20,
+    breadthCm: srCfg.breadthCm || 15,
+    heightCm: srCfg.heightCm || 12,
+  })
 
-  const [weightKg, setWeightKg] = useState(() => String(sr.weightKg || estimateWeightFromItems(order.items, srCfg.defaultWeightKg || 1)))
-  const [lengthCm, setLengthCm] = useState(() => String(sr.lengthCm || srCfg.lengthCm || 18))
-  const [breadthCm, setBreadthCm] = useState(() => String(sr.breadthCm || srCfg.breadthCm || 14))
-  const [heightCm, setHeightCm] = useState(() => String(sr.heightCm || srCfg.heightCm || 12))
+  const [weightKg, setWeightKg] = useState(() => String(sr.weightKg || estimated.weightKg))
+  const [lengthCm, setLengthCm] = useState(() => String(sr.lengthCm || estimated.lengthCm))
+  const [breadthCm, setBreadthCm] = useState(() => String(sr.breadthCm || estimated.breadthCm))
+  const [heightCm, setHeightCm] = useState(() => String(sr.heightCm || estimated.heightCm))
   const [pickupLocation, setPickupLocation] = useState(() => sr.pickupLocation || srCfg.pickupLocation || 'Primary')
   const [pickups, setPickups] = useState([])
   const [rates, setRates] = useState(null)
@@ -57,19 +46,30 @@ export default function ShiprocketPanel({ order, canManage }) {
   const [busyAction, setBusyAction] = useState('')
   const [configured, setConfigured] = useState(null)
 
-  useEffect(() => {
-    let active = true
-    callShiprocket('GET', null, '')
-      .then((d) => { if (active) setConfigured(Boolean(d.configured)) })
-      .catch(() => {})
-    return () => { active = false }
-  }, [])
-
   const unpaid = awaitingPayment(order)
   const hasShipment = Boolean(sr.shipmentId)
   const hasAwb = Boolean(sr.awbCode || order.trackingNumber)
   const awbCode = sr.awbCode || order.trackingNumber || ''
   const isFinal = ['Cancelled', 'Returned'].includes(order.status) && !hasShipment
+
+  useEffect(() => {
+    let active = true
+    callShiprocket('GET', null, hasShipment ? '' : '?check=1')
+      .then((d) => {
+        if (!active) return
+        setConfigured(Boolean(d.configured))
+        if (d.pickupLocations?.length) {
+          setPickups(d.pickupLocations)
+          setPickupLocation((prev) => {
+            const exact = d.pickupLocations.find((p) => p.pickupLocation.toLowerCase() === String(prev).trim().toLowerCase())
+            if (exact) return exact.pickupLocation
+            return (d.pickupLocations.find((p) => p.isPrimary) || d.pickupLocations[0]).pickupLocation
+          })
+        }
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [hasShipment])
 
   if (isFinal) return null
 
@@ -112,6 +112,11 @@ export default function ShiprocketPanel({ order, canManage }) {
       ])
       if (statusData?.pickupLocations?.length) {
         setPickups(statusData.pickupLocations)
+        setPickupLocation((prev) => {
+          const exact = statusData.pickupLocations.find((p) => p.pickupLocation.toLowerCase() === String(prev).trim().toLowerCase())
+          if (exact) return exact.pickupLocation
+          return (statusData.pickupLocations.find((p) => p.isPrimary) || statusData.pickupLocations[0]).pickupLocation
+        })
       }
       setRates(rateData.result)
       const rec = rateData.result?.recommendedCourier || rateData.result?.cheapestCourier

@@ -116,6 +116,7 @@ export async function POST(req: Request) {
       state: input.address.state,
       subtotal: pricing.subtotal,
       cod: input.paymentMethod === "cod",
+      courierId: input.courierId,
       items: pricing.lines.map((l) => ({ variant_label: l.variantLabel, quantity: l.quantity })),
     });
     if (shippingQuote.source === "shiprocket" && !shippingQuote.serviceable) {

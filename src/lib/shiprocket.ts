@@ -1,5 +1,20 @@
 import "server-only";
 import { adminDb } from "@/lib/firebase-admin";
+import {
+  estimatePackageMetrics,
+  parseUnitWeightKg,
+  type PackageDefaults,
+  type PackageMetrics,
+  type PackagingItemInput,
+} from "@/lib/packaging";
+
+export {
+  estimatePackageMetrics,
+  parseUnitWeightKg,
+  type PackageDefaults,
+  type PackageMetrics,
+  type PackagingItemInput,
+};
 
 const SHIPROCKET_BASE_URL = "https://apiv2.shiprocket.in/v1/external";
 
@@ -216,44 +231,13 @@ function extractSrError(data: Record<string, unknown>, fallback: string): string
     }
     return data.message;
   }
+  if (data.errors && typeof data.errors === "object") {
+    const firstErr = Object.values(data.errors as Record<string, unknown>)[0];
+    if (Array.isArray(firstErr) && firstErr[0]) return String(firstErr[0]);
+    if (typeof firstErr === "string" && firstErr) return firstErr;
+  }
   if (typeof data.error === "string" && data.error.trim()) return data.error;
   return fallback;
-}
-
-/** Estimates single-unit weight in kg from labels such as "500 ml", "1 L", "5 L", "50 kg", "250 g". */
-export function parseUnitWeightKg(sizeLabel?: string): number {
-  const raw = String(sizeLabel || "").trim().toLowerCase();
-  const match = raw.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l|ltr)\b/);
-  if (!match) return 0.5;
-  const val = Number(match[1]);
-  if (!Number.isFinite(val) || val <= 0) return 0.5;
-  const unit = match[2];
-  if (unit === "kg") return val;
-  if (unit === "g") return val / 1000;
-  if (unit === "l" || unit === "ltr") return val * 1.05; // oil bottle + packaging allowance
-  if (unit === "ml") return (val / 1000) * 1.05;
-  return 0.5;
-}
-
-export function estimatePackageMetrics(
-  items: { size?: string; variant_label?: string; qty?: number; quantity?: number }[] = [],
-  defaults?: { weightKg?: number; lengthCm?: number; breadthCm?: number; heightCm?: number },
-) {
-  let computedWeight = 0;
-  let totalUnits = 0;
-  for (const item of items) {
-    const qty = Math.max(1, Number(item.qty ?? item.quantity ?? 1));
-    totalUnits += qty;
-    computedWeight += parseUnitWeightKg(item.size || item.variant_label) * qty;
-  }
-  const weightKg = Math.max(
-    0.25,
-    Math.round((computedWeight > 0 ? computedWeight : defaults?.weightKg || 1) * 100) / 100,
-  );
-  const lengthCm = Math.max(10, Number(defaults?.lengthCm || 18));
-  const breadthCm = Math.max(10, Number(defaults?.breadthCm || 14));
-  const heightCm = Math.max(5, Number(defaults?.heightCm || Math.min(40, 10 + Math.max(0, totalUnits - 1) * 3)));
-  return { weightKg, lengthCm, breadthCm, heightCm };
 }
 
 export interface PickupLocation {
@@ -311,6 +295,9 @@ export async function checkServiceability(params: {
   pickupPincode: string;
   deliveryPincode: string;
   weightKg: number;
+  lengthCm?: number;
+  breadthCm?: number;
+  heightCm?: number;
   cod?: boolean;
   declaredValue?: number;
 }): Promise<ServiceabilityResult> {
@@ -320,6 +307,9 @@ export async function checkServiceability(params: {
     weight: String(Math.max(0.1, Number(params.weightKg || 0.5))),
     cod: params.cod ? "1" : "0",
   });
+  if (params.lengthCm) qs.set("length", String(Math.round(params.lengthCm)));
+  if (params.breadthCm) qs.set("breadth", String(Math.round(params.breadthCm)));
+  if (params.heightCm) qs.set("height", String(Math.round(params.heightCm)));
   if (params.declaredValue && params.declaredValue > 0) {
     qs.set("declared_value", String(Math.round(params.declaredValue)));
   }
@@ -398,8 +388,36 @@ export interface CreateShiprocketOrderParams {
   }>;
 }
 
+export async function resolveValidPickupLocation(requested?: string): Promise<string> {
+  const wanted = String(requested || "").trim();
+  let locations: PickupLocation[] = [];
+  try {
+    locations = await listPickupLocations();
+  } catch {
+    return wanted || "Primary";
+  }
+  if (!locations.length) {
+    throw new ShiprocketError(
+      "No pickup address is configured in Shiprocket. Add one in Shiprocket (Settings -> Pickup Addresses) first.",
+      400,
+    );
+  }
+  if (wanted) {
+    const match = locations.find((p) => p.pickupLocation.toLowerCase() === wanted.toLowerCase());
+    if (match) return match.pickupLocation;
+    if (wanted.toLowerCase() !== "primary" && locations.length > 1) {
+      throw new ShiprocketError(
+        `Pickup location "${wanted}" was not found in Shiprocket. Available locations: ${locations.map((p) => p.pickupLocation).join(", ")}.`,
+        400,
+      );
+    }
+  }
+  return (locations.find((p) => p.isPrimary) || locations[0]).pickupLocation;
+}
+
 export async function createShiprocketOrder(params: CreateShiprocketOrderParams) {
   const cfg = await resolveShiprocketConfig();
+  const pickupLocation = await resolveValidPickupLocation(params.pickupLocation || cfg.pickupLocation);
   const digits = params.customerPhone.replace(/\D/g, "");
   const cleanPhone = digits.length >= 10 ? digits.slice(-10) : "9876543210";
   const d = params.orderDateIso ? new Date(params.orderDateIso) : new Date();
@@ -410,7 +428,7 @@ export async function createShiprocketOrder(params: CreateShiprocketOrderParams)
   const payload: Record<string, unknown> = {
     order_id: params.orderNumber,
     order_date: orderDate,
-    pickup_location: params.pickupLocation || cfg.pickupLocation || "Primary",
+    pickup_location: pickupLocation,
     billing_customer_name: params.customerName || "Customer",
     billing_last_name: "",
     billing_address: (params.addressLine1 || "Address").slice(0, 180),
@@ -454,22 +472,32 @@ export async function createShiprocketOrder(params: CreateShiprocketOrderParams)
     courier_company_id?: number | string;
     courier_name?: string;
     onboarding_completed_now?: number;
+    payload?: { order_id?: number; shipment_id?: number; status?: string; awb_code?: string; courier_company_id?: number | string; courier_name?: string };
+    data?: { order_id?: number; shipment_id?: number; status?: string; awb_code?: string; courier_company_id?: number | string; courier_name?: string };
   }>("/orders/create/adhoc", {
     method: "POST",
     body: payload,
   });
 
-  if (!res.order_id && !res.shipment_id) {
-    throw new ShiprocketError("Shiprocket did not return an order_id or shipment_id.", 502, res);
+  const orderId = res.order_id ?? res.payload?.order_id ?? res.data?.order_id;
+  const shipmentId = res.shipment_id ?? res.payload?.shipment_id ?? res.data?.shipment_id;
+
+  if (!orderId && !shipmentId) {
+    throw new ShiprocketError(
+      extractSrError(res as unknown as Record<string, unknown>, "Shiprocket did not return an order_id or shipment_id."),
+      502,
+      res,
+    );
   }
 
   return {
-    shiprocketOrderId: Number(res.order_id || 0),
-    shipmentId: Number(res.shipment_id || 0),
-    shipmentStatus: String(res.status || "NEW"),
-    awbCode: res.awb_code ? String(res.awb_code) : "",
-    courierName: res.courier_name ? String(res.courier_name) : "",
-    courierId: res.courier_company_id ? Number(res.courier_company_id) : null,
+    shiprocketOrderId: Number(orderId || 0),
+    shipmentId: Number(shipmentId || 0),
+    shipmentStatus: String(res.status || res.payload?.status || res.data?.status || "NEW"),
+    awbCode: res.awb_code ? String(res.awb_code) : res.payload?.awb_code ? String(res.payload.awb_code) : "",
+    courierName: res.courier_name ? String(res.courier_name) : res.payload?.courier_name ? String(res.payload.courier_name) : "",
+    courierId: (res.courier_company_id || res.payload?.courier_company_id) ? Number(res.courier_company_id || res.payload?.courier_company_id) : null,
+    pickupLocation,
   };
 }
 

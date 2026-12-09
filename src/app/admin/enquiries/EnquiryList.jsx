@@ -1,6 +1,6 @@
 'use client'
 import { useMemo, useState } from 'react'
-import { CheckCircle2, Clock, Download, Eye, ExternalLink, Inbox, Mail, Trash2 } from 'lucide-react'
+import { CheckCircle2, Clock, Download, Eye, ExternalLink, Inbox, Mail, MessageCircle, Trash2 } from 'lucide-react'
 import { Button, Card, DataTable, EmptyState, FilterSelect, IconButton, PageHeader, SearchInput, StatCard, StatusBadge, useConfirm, useToast } from '@admin/_components/ui'
 import { useAuth } from '@admin/_lib/auth'
 import { exportCSV } from '@admin/_lib/export'
@@ -8,7 +8,7 @@ import { dateTime, num } from '@admin/_lib/format'
 import { useSearchParams } from '@admin/_lib/navigation'
 import { removeItem, updateItem, useDb } from '@admin/_lib/store'
 import { enquirySubjects } from '@storefront/_lib/validation'
-import EnquiryModal, { ENQUIRY_STATUSES } from './EnquiryModal'
+import EnquiryModal, { ENQUIRY_STATUSES, enquiryWhatsAppUrl } from './EnquiryModal'
 
 const SUBJECT_LABELS = Object.fromEntries(enquirySubjects.map((s) => [s.value, s.label]))
 
@@ -181,14 +181,29 @@ export default function EnquiryList() {
       key: 'actions',
       label: 'Actions',
       align: 'right',
-      render: (e) => (
-        <div className="flex justify-end gap-1">
-          <IconButton icon={Eye} label={`View enquiry from ${e.name}`} size="sm" variant="primary" onClick={() => setSelected(e)} />
-          {canManage && (
-            <IconButton icon={Trash2} label={`Delete enquiry from ${e.name}`} size="sm" variant="danger" onClick={() => handleDelete(e)} />
-          )}
-        </div>
-      ),
+      render: (e) => {
+        const waUrl = enquiryWhatsAppUrl(e, e.subjectLabel || SUBJECT_LABELS[e.subject] || e.subject)
+        return (
+          <div className="flex justify-end gap-1">
+            {waUrl && (
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Reply on WhatsApp to ${e.name}`}
+                aria-label={`Reply on WhatsApp to ${e.name}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-emerald-600 transition hover:bg-emerald-50"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden />
+              </a>
+            )}
+            <IconButton icon={Eye} label={`View enquiry from ${e.name}`} size="sm" variant="primary" onClick={() => setSelected(e)} />
+            {canManage && (
+              <IconButton icon={Trash2} label={`Delete enquiry from ${e.name}`} size="sm" variant="danger" onClick={() => handleDelete(e)} />
+            )}
+          </div>
+        )
+      },
     },
   ]
 

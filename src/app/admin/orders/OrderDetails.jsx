@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from '@admin/_lib/navigation'
 import { Ban, Check, CreditCard, FileDown, Mail, MapPin, MessageCircle, Package, Pencil, Phone, Printer, RefreshCw, RotateCcw, Truck, Undo2, User } from 'lucide-react'
-import { Avatar, Badge, Button, Card, DemoNote, InfoList, PageHeader, StatusBadge, Textarea, Thumb, useConfirm, useToast } from '@admin/_components/ui'
-import { updateOrder, updateOrderStatus, useDb } from '@admin/_lib/store'
+import { Avatar, Badge, Button, Card, DemoNote, InfoList, Input, PageHeader, StatusBadge, Textarea, Thumb, useConfirm, useToast } from '@admin/_components/ui'
+import { markOrderPaymentPaid, updateOrder, updateOrderStatus, useDb } from '@admin/_lib/store'
 import { legacyRefunds, refundedAmount } from '@admin/_lib/orderActions'
 import { productImage } from '@admin/_lib/selectors'
 import { useAuth } from '@admin/_lib/auth'
 import { cn, dateTime, inr } from '@admin/_lib/format'
 import NotFound from '@admin/_components/NotFound'
-import { addressLines, allowedNext, canRefund, gstBreakdown, isCod, itemLineTotal, willRestock } from './orderUtils'
+import { addressLines, allowedNext, canRefund, gstBreakdown, isBulkOrder, isCod, isManualPayment, itemLineTotal, willRestock } from './orderUtils'
 import { resolveInvoiceLogo } from './invoiceLogo'
 import { downloadInvoicePdf } from './invoicePdf'
 import InvoicePrint from './InvoicePrint'
@@ -35,6 +35,8 @@ export default function OrderDetails() {
   const [refundOpen, setRefundOpen] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [notes, setNotes] = useState(null)
+  const [markPaidOpen, setMarkPaidOpen] = useState(false)
+  const [paidRef, setPaidRef] = useState('')
 
   // /orders/:id?print=1 (from the list's Print action) waits briefly for the logo to decode, then opens Print.
   const autoPrint = params.get('print') === '1'
@@ -62,6 +64,8 @@ export default function OrderDetails() {
   // The issued invoice's tax settings once confirmed; the current settings before that.
   const g = gstBreakdown(order, order.invoice || db.settings)
   const cod = isCod(order)
+  const bulk = isBulkOrder(order)
+  const manualPay = isManualPayment(order)
   const phoneDigits = (order.customerPhone || '').replace(/\D/g, '')
   const stepIndex = FLOW.indexOf(order.status)
   const offFlow = !FLOW.includes(order.status)
@@ -97,11 +101,21 @@ export default function OrderDetails() {
     }
   }
   const saveNotes = () => { updateOrder(order.id, { notes: notes.trim() }); setNotes(null); toast.success('Internal notes saved') }
+  const confirmMarkPaid = () => {
+    try {
+      markOrderPaymentPaid(order.id, { paymentId: paidRef })
+      setMarkPaidOpen(false)
+      setPaidRef('')
+      toast.success(`Payment marked Paid for ${order.number}`)
+    } catch (e) {
+      toast.error(e.message)
+    }
+  }
 
   return (
     <>
-      <PageHeader title={`Order ${order.number}`} breadcrumbs={[{ label: 'Orders', to: '/orders' }, { label: order.number }]}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><StatusBadge status={order.status} /><StatusBadge status={order.paymentStatus} /><span>Placed {dateTime(order.createdAt)} · {branch?.name}</span></span>}
+      <PageHeader title={`Order ${order.number}`} breadcrumbs={[{ label: 'Orders', to: bulk ? '/orders?type=bulk' : '/orders' }, { label: order.number }]}
+        subtitle={<span className="flex flex-wrap items-center gap-2">{bulk && <Badge tone="purple">Bulk Order</Badge>}<StatusBadge status={order.status} /><StatusBadge status={order.paymentStatus} /><span>Placed {dateTime(order.createdAt)} · {branch?.name}</span></span>}
         actions={<>
           {canManage && next.length > 0 && <Button icon={RefreshCw} onClick={() => setStatusOpen(true)}>Update Status</Button>}
           <Button variant="outline" icon={Printer} onClick={onPrint}>Print Invoice</Button>
@@ -203,6 +217,8 @@ export default function OrderDetails() {
               </div>
             </div>
             <ul className="mt-4 space-y-2.5 text-sm">
+              {order.businessName && <li className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-1.5 text-xs"><span className="text-muted">Business</span><span className="font-semibold text-ink">{order.businessName}</span></li>}
+              {order.customerGstin && <li className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-1.5 text-xs"><span className="text-muted">GSTIN</span><span className="font-mono font-medium text-ink">{order.customerGstin}</span></li>}
               <li className="flex items-center gap-3"><Phone className="h-4 w-4 shrink-0 text-muted" aria-hidden /><a href={`tel:+${phoneDigits}`} className="hover:text-primary">{order.customerPhone}</a></li>
               <li className="flex min-w-0 items-center gap-3"><Mail className="h-4 w-4 shrink-0 text-muted" aria-hidden />{order.customerEmail ? <a href={`mailto:${order.customerEmail}`} className="truncate hover:text-primary">{order.customerEmail}</a> : <span className="text-muted">No email</span>}</li>
             </ul>
@@ -236,6 +252,23 @@ export default function OrderDetails() {
               ['Amount', inr(order.total, true)],
             ]} />
             {cod && order.paymentStatus === 'Pending' && order.status !== 'Cancelled' && <p className="mt-2 text-xs text-muted">Cash will be marked Paid automatically when the order is delivered.</p>}
+            {canManage && order.paymentStatus === 'Pending' && order.status !== 'Cancelled' && (bulk || manualPay) && (
+              <div className="mt-3 border-t border-line pt-3">
+                {!markPaidOpen ? (
+                  <Button size="sm" variant="outline" icon={Check} className="w-full" onClick={() => setMarkPaidOpen(true)}>
+                    Mark Payment Paid
+                  </Button>
+                ) : (
+                  <div className="space-y-2">
+                    <Input value={paidRef} onChange={(e) => setPaidRef(e.target.value)} placeholder="UTR / receipt ref (optional)" />
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="outline" onClick={() => { setMarkPaidOpen(false); setPaidRef('') }}>Cancel</Button>
+                      <Button size="sm" onClick={confirmMarkPaid}>Confirm Paid</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </Card>
 
           {refunds.length > 0 && (

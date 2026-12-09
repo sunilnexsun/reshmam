@@ -678,8 +678,8 @@ const FULFIL = ['Processing', 'Shipped', 'Delivered']
 export const willDeduct = (o, status) => FULFIL.includes(status) && !o.stockDeducted && !RESTOCK.includes(o.status)
 /** True when moving to `status` will put the order's items back into stock. */
 export const willRestock = (o, status) => RESTOCK.includes(status) && !!o.stockDeducted
-/** An online order whose payment hasn't been received: it can be cancelled but not confirmed or shipped. */
-export const awaitingPayment = (o) => o.paymentMethod !== 'Cash on Delivery' && ['Pending', 'Failed'].includes(o.paymentStatus)
+/** An online website order whose payment hasn't been received: it can be cancelled but not confirmed or shipped. */
+export const awaitingPayment = (o) => !o?.isBulk && o?.orderType !== 'bulk' && o.paymentMethod !== 'Cash on Delivery' && ['Pending', 'Failed'].includes(o.paymentStatus)
 /**
  * Changes order status and appends to the timeline.
  * Stock: items are deducted when an order is first confirmed (Pending → Processing/Shipped/Delivered)
@@ -750,6 +750,220 @@ export function updateOrderStatus(orderId, status, note = '', extra = {}) {
   return { restocked: restockedItems > 0, restockedItems, skippedItems }
 }
 export function updateOrder(orderId, patch) { updateItem('orders', orderId, patch) }
+
+/** Creates an admin-entered Bulk / Wholesale order, optionally deducting stock & issuing invoice immediately. */
+export function createBulkOrder(input) {
+  const s = getState()
+  const branchId = input.branchId || s.branches[0]?.id || 'br_rs'
+  const rawItems = Array.isArray(input.items) ? input.items : []
+  if (!rawItems.length) throw new Error('Add at least one product to the bulk order.')
+
+  const items = rawItems.map((it) => {
+    const v = s.variants.find((x) => x.id === it.variantId)
+    if (!v) throw new Error('One of the selected product sizes no longer exists.')
+    const p = s.products.find((x) => x.id === v.productId)
+    const qty = Math.max(1, Math.round(Number(it.qty) || 0))
+    const price = Math.max(0, Math.round((Number(it.price ?? v.price) || 0) * 100) / 100)
+    const total = Math.round(price * qty * 100) / 100
+    return {
+      variantId: v.id,
+      productId: v.productId,
+      name: p?.name || it.name || 'Product',
+      size: v.size,
+      sku: v.sku,
+      hsn: p?.hsn || '',
+      gst: Number(p?.gst ?? 5),
+      qty,
+      price,
+      subtotal: total,
+      total,
+    }
+  })
+
+  const confirmNow = input.status === 'Processing'
+  if (confirmNow) {
+    const short = items.filter((it) => {
+      const v = s.variants.find((x) => x.id === it.variantId)
+      return !v || v.stock < it.qty
+    })
+    if (short.length) {
+      throw new Error(`Not enough stock for ${short.map((it) => `${it.name} ${it.size}`).join(', ')}. Save as Pending or update Inventory first.`)
+    }
+  }
+
+  const at = now()
+  const id = uid('o')
+  const number = `BLK-${String(Math.floor(100000 + Math.random() * 900000))}`
+  const subtotal = Math.round(items.reduce((sum, it) => sum + it.total, 0) * 100) / 100
+  const shipping = Math.max(0, Math.round((Number(input.shipping) || 0) * 100) / 100)
+  const discount = Math.max(0, Math.round((Number(input.discount) || 0) * 100) / 100)
+  const tax = orderGst({ items, subtotal, discount })
+  const total = Math.max(0, Math.round((subtotal + shipping - discount) * 100) / 100)
+  const status = confirmNow ? 'Processing' : 'Pending'
+  const paymentMethod = input.paymentMethod || 'Bank Transfer / NEFT'
+  const paymentStatus = input.paymentStatus === 'Paid' ? 'Paid' : 'Pending'
+
+  const existingCust = input.customerId ? s.customers.find((c) => c.id === input.customerId) : null
+  const customerId = existingCust?.id || uid('c')
+  const addrLine1 = String(input.address?.line1 || '').trim()
+  const shippingAddress = {
+    line1: addrLine1,
+    street: addrLine1,
+    line2: String(input.address?.line2 || '').trim(),
+    city: String(input.address?.city || '').trim(),
+    state: String(input.address?.state || 'Tamil Nadu').trim(),
+    pincode: String(input.address?.pincode || '').replace(/\D/g, '').slice(0, 6),
+  }
+
+  const timeline = [{ status: 'Pending', note: 'Bulk order created by admin', at, by: actor }]
+  if (confirmNow) {
+    timeline.push({ status: 'Processing', note: paymentStatus === 'Paid' ? 'Payment received, bulk order confirmed' : 'Bulk order confirmed for packing', at, by: actor })
+  }
+
+  const baseOrder = {
+    id,
+    number,
+    order_number: number,
+    isBulk: true,
+    orderType: 'bulk',
+    source: 'admin_bulk',
+    ...(input.businessName?.trim() ? { businessName: input.businessName.trim() } : {}),
+    ...(input.customerGstin?.trim() ? { customerGstin: input.customerGstin.trim().toUpperCase() } : {}),
+    ...(input.enquiryId ? { enquiryId: input.enquiryId } : {}),
+    customerId,
+    customerName: String(input.customerName || '').trim(),
+    customerPhone: String(input.customerPhone || '').trim(),
+    customerEmail: String(input.customerEmail || '').trim(),
+    shippingAddress,
+    branchId,
+    items,
+    subtotal,
+    shipping,
+    discount,
+    tax,
+    total,
+    couponCode: '',
+    paymentMethod,
+    paymentId: String(input.paymentId || '').trim(),
+    paymentStatus,
+    status,
+    stockDeducted: confirmNow,
+    trackingNumber: '',
+    courier: '',
+    notes: String(input.notes || '').trim(),
+    timeline,
+    createdAt: at,
+    updatedAt: at,
+  }
+  const invoice = confirmNow ? issueInvoice(baseOrder, s.settings, at) : undefined
+  const order = invoice ? { ...baseOrder, invoice } : baseOrder
+
+  let savedMoves = []
+  let savedVariants = []
+  let createdCustomer = null
+  let updatedEnquiry = null
+
+  setState((cur) => {
+    let variants = cur.variants
+    const moves = []
+    if (confirmNow) {
+      const touched = new Set()
+      items.forEach((it) => {
+        const v = variants.find((x) => x.id === it.variantId)
+        if (!v) return
+        variants = variants.map((x) => (x.id === v.id ? { ...x, stock: x.stock - it.qty } : x))
+        touched.add(v.id)
+        moves.push({
+          id: uid('sm'),
+          variantId: v.id,
+          productId: v.productId,
+          branchId: v.branchId,
+          type: 'Order',
+          qty: -it.qty,
+          balance: v.stock - it.qty,
+          reference: number,
+          notes: 'Stock out — bulk order confirmed',
+          user: actor,
+          date: at,
+        })
+      })
+      savedMoves = moves
+      savedVariants = variants.filter((v) => touched.has(v.id))
+    }
+
+    let customers = cur.customers
+    if (!existingCust) {
+      createdCustomer = {
+        id: customerId,
+        name: order.customerName,
+        phone: order.customerPhone,
+        email: order.customerEmail,
+        address: shippingAddress,
+        segment: 'Wholesale',
+        source: 'bulk',
+        notes: order.businessName ? `Business: ${order.businessName}` : 'Created via Bulk Order',
+        createdAt: at,
+        updatedAt: at,
+      }
+      customers = [createdCustomer, ...customers]
+    }
+
+    let enquiry = cur.enquiry || []
+    if (input.enquiryId) {
+      const existingEnq = enquiry.find((e) => e.id === input.enquiryId)
+      if (existingEnq) {
+        const noteAppend = [existingEnq.notes, `Converted to bulk order ${number}`].filter(Boolean).join('\n')
+        updatedEnquiry = { ...existingEnq, status: 'Resolved', notes: noteAppend, updatedBy: actor, updatedAt: at }
+        enquiry = enquiry.map((e) => (e.id === input.enquiryId ? updatedEnquiry : e))
+      }
+    }
+
+    return {
+      ...cur,
+      variants,
+      customers,
+      enquiry,
+      stockMovements: [...moves, ...cur.stockMovements],
+      orders: [order, ...cur.orders],
+    }
+  })
+
+  const ops = [{ type: 'set', col: 'orders', id: order.id, data: order, merge: false }]
+  if (createdCustomer) ops.push({ type: 'set', col: 'customers', id: createdCustomer.id, data: createdCustomer, merge: false })
+  if (updatedEnquiry) ops.push({ type: 'set', col: 'enquiry', id: updatedEnquiry.id, data: updatedEnquiry, merge: true })
+  savedVariants.forEach((v) => ops.push({ type: 'set', col: 'variants', id: v.id, data: v, merge: false }))
+  savedMoves.forEach((m) => ops.push({ type: 'set', col: 'stockMovements', id: m.id, data: m, merge: false }))
+  batchFirestore(ops).catch(console.warn)
+
+  logActivity('order', `Bulk order ${order.number} created for ${order.businessName || order.customerName} (${items.length} item${items.length === 1 ? '' : 's'})`)
+  return order
+}
+
+export function markOrderPaymentPaid(orderId, { paymentId = '', paymentMethod, note = '' } = {}) {
+  const o = state.orders.find((x) => x.id === orderId)
+  if (!o) throw new Error('Order not found.')
+  const at = now()
+  const refText = paymentId.trim()
+  const tlNote = note.trim() || `Payment marked Paid${refText ? ` (Ref: ${refText})` : ''}`
+  setState((s) => ({
+    ...s,
+    orders: s.orders.map((x) =>
+      x.id === orderId
+        ? {
+            ...x,
+            paymentStatus: 'Paid',
+            ...(paymentMethod ? { paymentMethod } : {}),
+            ...(refText ? { paymentId: refText } : {}),
+            updatedAt: at,
+            timeline: [...x.timeline, { status: x.status, note: tlNote, at, by: actor }],
+          }
+        : x,
+    ),
+  }))
+  const updated = getState().orders.find((x) => x.id === orderId)
+  if (updated) saveDocument('orders', orderId, updated).catch(console.warn)
+  logActivity('order', `Payment marked Paid for ${o.number}${refText ? ` (${refText})` : ''}`)
+}
 
 // ---------------------------------------------------------------------------
 // Notifications (derived from data; read-state persisted)

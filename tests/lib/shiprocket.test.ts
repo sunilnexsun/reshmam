@@ -12,22 +12,55 @@ vi.mock("server-only", () => ({}));
 
 describe("Shiprocket helpers", () => {
   it("parses package weight from bottle/bag size labels", () => {
-    expect(parseUnitWeightKg("500 ml")).toBeCloseTo(0.525);
-    expect(parseUnitWeightKg("1 L")).toBeCloseTo(1.05);
-    expect(parseUnitWeightKg("5 L")).toBeCloseTo(5.25);
+    expect(parseUnitWeightKg("500 ml")).toBe(0.5);
+    expect(parseUnitWeightKg("1 L")).toBe(1.1);
+    expect(parseUnitWeightKg("5 L")).toBe(5.5);
     expect(parseUnitWeightKg("50 kg")).toBe(50);
     expect(parseUnitWeightKg("250 g")).toBe(0.25);
     expect(parseUnitWeightKg("Combo Pack")).toBe(0.5);
   });
 
-  it("estimates total shipment weight and dimensions from order items", () => {
-    const pkg = estimatePackageMetrics([
-      { size: "1 L", qty: 2 },
-      { size: "500 ml", qty: 1 },
-    ]);
-    expect(pkg.weightKg).toBeCloseTo(2.63, 2);
-    expect(pkg.lengthCm).toBeGreaterThanOrEqual(18);
-    expect(pkg.heightCm).toBeGreaterThanOrEqual(12);
+  it("matches RESHMAM exact carton weights and box dimensions", () => {
+    expect(estimatePackageMetrics([{ size: "500 ml", qty: 1 }])).toEqual({
+      weightKg: 0.6,
+      lengthCm: 20,
+      breadthCm: 15,
+      heightCm: 12,
+      boxes: 1,
+    });
+    expect(estimatePackageMetrics([{ size: "500 ml", qty: 2 }])).toEqual({
+      weightKg: 1.2,
+      lengthCm: 20,
+      breadthCm: 15,
+      heightCm: 12,
+      boxes: 1,
+    });
+    expect(estimatePackageMetrics([{ size: "1 L", qty: 1 }])).toEqual({
+      weightKg: 1.2,
+      lengthCm: 20,
+      breadthCm: 15,
+      heightCm: 12,
+      boxes: 1,
+    });
+    expect(estimatePackageMetrics([{ size: "1 L", qty: 2 }])).toEqual({
+      weightKg: 2.5,
+      lengthCm: 25,
+      breadthCm: 18,
+      heightCm: 30,
+      boxes: 1,
+    });
+    expect(
+      estimatePackageMetrics([
+        { size: "500 ml", qty: 2 },
+        { size: "1 L", qty: 2 },
+      ]),
+    ).toEqual({
+      weightKg: 3.5,
+      lengthCm: 25,
+      breadthCm: 20,
+      heightCm: 30,
+      boxes: 1,
+    });
   });
 
   it("maps Shiprocket tracking statuses cleanly", () => {

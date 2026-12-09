@@ -1,16 +1,17 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from '@admin/_lib/navigation'
-import { CheckCircle2, Clock, Download, Eye, FileSpreadsheet, FileText, IndianRupee, Printer, RefreshCw, ShoppingBag, TrendingUp, X } from 'lucide-react'
-import { Button, Card, DataTable, DateRangeFilter, Dropdown, FilterSelect, IconButton, PageHeader, SearchInput, StatCard, StatusBadge, Tabs, useConfirm, useToast } from '@admin/_components/ui'
+import { Boxes, CheckCircle2, Clock, Download, Eye, FileSpreadsheet, FileText, Globe, IndianRupee, Layers, PackagePlus, Printer, RefreshCw, ShoppingBag, TrendingUp, X } from 'lucide-react'
+import { Badge, Button, Card, DataTable, DateRangeFilter, Dropdown, FilterSelect, IconButton, PageHeader, SearchInput, StatCard, StatusBadge, Tabs, useConfirm, useToast } from '@admin/_components/ui'
 import { updateOrderStatus, useDb } from '@admin/_lib/store'
 import { byId, isRevenue, netRevenue } from '@admin/_lib/selectors'
 import { useAuth } from '@admin/_lib/auth'
 import { ORDER_STATUSES, PAYMENT_METHODS, PAYMENT_STATUSES } from '@admin/_lib/seed'
 import { RANGE_PRESETS, inRange, resolveRange } from '@admin/_lib/dateRange'
-import { date, inr, num } from '@admin/_lib/format'
+import { cn, date, inr, num } from '@admin/_lib/format'
 import { exportCSV, exportExcel } from '@admin/_lib/export'
-import { allowedNext, willRestock } from './orderUtils'
+import { BULK_PAYMENT_METHODS, allowedNext, isBulkOrder, willRestock } from './orderUtils'
+import BulkOrderModal from './BulkOrderModal'
 import RowMenu from './RowMenu'
 import UpdateStatusModal from './UpdateStatusModal'
 
@@ -26,6 +27,8 @@ export default function OrderList() {
   const canManage = can('orders', 'manage')
   const [params, setParams] = useSearchParams()
   const q = params.get('q') || ''
+  const rawOrderType = params.get('type')
+  const orderType = rawOrderType === 'website' || rawOrderType === 'bulk' ? rawOrderType : 'all'
   const tab = params.get('status') || 'all'
   const pay = params.get('payment') || 'all'
   const branch = params.get('branch') || 'all'
@@ -33,6 +36,7 @@ export default function OrderList() {
   const rPreset = params.get('range') || 'all'
   const rFrom = params.get('from') || ''
   const rTo = params.get('to') || ''
+  const enquiryParam = params.get('enquiryId') || ''
   const range = useMemo(() => ({ preset: rPreset, from: rFrom, to: rTo }), [rPreset, rFrom, rTo])
   const setParam = (k, v) => setParams((p) => { if (v && v !== 'all') p.set(k, v); else p.delete(k); return p }, { replace: true })
   const setRange = (r) => setParams((p) => {
@@ -42,17 +46,36 @@ export default function OrderList() {
   }, { replace: true })
   const [selected, setSelected] = useState([])
   const [statusFor, setStatusFor] = useState(null) // { order, status }
+  const [bulkOpen, setBulkOpen] = useState(() => Boolean(enquiryParam) || params.get('new') === 'bulk')
 
   const branches = useMemo(() => byId(db.branches), [db.branches])
-  // Everything except the status tab — tab counts use this set.
-  const base = useMemo(() => {
+  const paymentMethodOptions = useMemo(() => {
+    const dynamic = db.orders.map((o) => o.paymentMethod).filter(Boolean)
+    return [...new Set([...PAYMENT_METHODS, ...BULK_PAYMENT_METHODS, ...dynamic])]
+  }, [db.orders])
+
+  // Matches search + non-tab filters; used for both Order Type tab counts and scoped status counts.
+  const searchFiltered = useMemo(() => {
     const s = q.trim().toLowerCase()
     const digits = s.replace(/\D/g, '')
     const r = resolveRange(range.preset, range)
     return db.orders.filter((o) => (pay === 'all' || o.paymentStatus === pay) && (branch === 'all' || o.branchId === branch) && (method === 'all' || o.paymentMethod === method) &&
       (range.preset === 'all' || inRange(o.createdAt, r)) &&
-      (!s || o.number.toLowerCase().includes(s) || o.customerName.toLowerCase().includes(s) || (digits.length >= 3 && o.customerPhone.replace(/\D/g, '').includes(digits))))
+      (!s || o.number.toLowerCase().includes(s) || o.customerName.toLowerCase().includes(s) || (o.businessName && o.businessName.toLowerCase().includes(s)) || (digits.length >= 3 && o.customerPhone.replace(/\D/g, '').includes(digits))))
   }, [db.orders, q, pay, branch, method, range])
+
+  const typeCounts = useMemo(() => {
+    let bulk = 0
+    for (const o of searchFiltered) if (isBulkOrder(o)) bulk += 1
+    return { all: searchFiltered.length, website: searchFiltered.length - bulk, bulk }
+  }, [searchFiltered])
+
+  // Everything except the status tab — status tab counts use this set.
+  const base = useMemo(() => {
+    if (orderType === 'bulk') return searchFiltered.filter(isBulkOrder)
+    if (orderType === 'website') return searchFiltered.filter((o) => !isBulkOrder(o))
+    return searchFiltered
+  }, [searchFiltered, orderType])
   const filtered = useMemo(() => (tab === 'all' ? base : base.filter((o) => o.status === tab)), [base, tab])
   const counts = useMemo(() => base.reduce((m, o) => ((m[o.status] = (m[o.status] || 0) + 1), m), {}), [base])
   const summary = useMemo(() => {
@@ -94,8 +117,8 @@ export default function OrderList() {
   }
 
   const exportCols = [
-    { label: 'Order ID', key: 'number' }, { label: 'Date', value: (o) => date(o.createdAt) },
-    { label: 'Customer', key: 'customerName' }, { label: 'Phone', key: 'customerPhone' }, { label: 'Email', key: 'customerEmail' },
+    { label: 'Order ID', key: 'number' }, { label: 'Order Type', value: (o) => (isBulkOrder(o) ? 'Bulk' : 'Website') }, { label: 'Date', value: (o) => date(o.createdAt) },
+    { label: 'Customer', key: 'customerName' }, { label: 'Business Name', key: 'businessName' }, { label: 'Phone', key: 'customerPhone' }, { label: 'Email', key: 'customerEmail' },
     { label: 'City', value: (o) => o.shippingAddress?.city }, { label: 'Branch', value: (o) => branches[o.branchId]?.name },
     { label: 'Items', value: (o) => o.items.map((i) => `${i.name} ${i.size} x ${i.qty}`).join('; ') },
     { label: 'Subtotal (INR)', key: 'subtotal' }, { label: 'Shipping (INR)', key: 'shipping' }, { label: 'Discount (INR)', key: 'discount' }, { label: 'Coupon', key: 'couponCode' },
@@ -116,7 +139,15 @@ export default function OrderList() {
   }
 
   const columns = [
-    { key: 'number', label: 'Order ID', sortable: true, sortValue: (o) => Number(o.number.replace(/\D/g, '')), render: (o) => <span className="font-semibold whitespace-nowrap text-primary">{o.number}</span> },
+    { key: 'number', label: 'Order ID', sortable: true, sortValue: (o) => Number(o.number.replace(/\D/g, '')), render: (o) => (
+      <div className="whitespace-nowrap">
+        <div className="flex items-center gap-1.5">
+          <span className="font-semibold text-primary">{o.number}</span>
+          {isBulkOrder(o) && <Badge tone="purple">Bulk</Badge>}
+        </div>
+        {o.businessName && <p className="mt-0.5 max-w-[10rem] truncate text-[11px] text-muted">{o.businessName}</p>}
+      </div>
+    ) },
     { key: 'customerName', label: 'Customer', sortable: true, render: (o) => <div className="min-w-[9rem]"><p className="font-medium text-ink">{o.customerName}</p><p className="text-xs whitespace-nowrap text-muted">{o.customerPhone}</p></div> },
     { key: 'items', label: 'Products', render: (o) => (
       <div className="w-[11.5rem]">
@@ -138,16 +169,55 @@ export default function OrderList() {
     ) },
   ]
 
+  const orderTypeTabs = [
+    { value: 'all', label: 'All Orders', count: typeCounts.all, icon: Layers },
+    { value: 'website', label: 'Website Orders', count: typeCounts.website, icon: Globe },
+    { value: 'bulk', label: 'Bulk Orders', count: typeCounts.bulk, icon: Boxes },
+  ]
   const tabs = [{ value: 'all', label: 'All', count: base.length }, ...ORDER_STATUSES.map((s) => ({ value: s, label: s, count: counts[s] || 0 }))]
+
+  const closeBulkModal = () => {
+    setBulkOpen(false)
+    if (params.has('enquiryId') || params.has('new')) {
+      setParams((p) => { p.delete('enquiryId'); p.delete('new'); return p }, { replace: true })
+    }
+  }
 
   return (
     <>
-      <PageHeader title="Orders" subtitle="Track, fulfil and manage every online order." breadcrumbs={[{ label: 'Orders' }]}
-        actions={<Dropdown width="w-44" items={[{ label: 'Export CSV', icon: FileText, onClick: () => onExport('csv') }, { label: 'Export Excel', icon: FileSpreadsheet, onClick: () => onExport('xlsx') }]}
-          trigger={(p) => <Button variant="outline" icon={Download} {...p}>Export</Button>} />} />
+      <PageHeader title="Orders" subtitle="Track, fulfil and manage website orders and B2B bulk orders." breadcrumbs={[{ label: 'Orders' }]}
+        actions={<>
+          {canManage && <Button icon={PackagePlus} onClick={() => setBulkOpen(true)}>Add Bulk Order</Button>}
+          <Dropdown width="w-44" items={[{ label: 'Export CSV', icon: FileText, onClick: () => onExport('csv') }, { label: 'Export Excel', icon: FileSpreadsheet, onClick: () => onExport('xlsx') }]}
+            trigger={(p) => <Button variant="outline" icon={Download} {...p}>Export</Button>} />
+        </>} />
+
+      <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" aria-label="Order channel">
+        {orderTypeTabs.map((t) => (
+          <button
+            key={t.value}
+            type="button"
+            role="tab"
+            aria-selected={orderType === t.value}
+            onClick={() => { setParam('type', t.value); setSelected([]) }}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition',
+              orderType === t.value
+                ? 'border-accent/40 bg-accent-soft text-primary shadow-xs'
+                : 'border-line bg-white text-muted hover:bg-surface hover:text-ink',
+            )}
+          >
+            <t.icon className="h-4 w-4 shrink-0" aria-hidden />
+            <span>{t.label}</span>
+            <span className={cn('rounded-full px-1.5 py-px text-[11px]', orderType === t.value ? 'bg-white text-primary' : 'bg-surface text-muted')}>
+              {num(t.count)}
+            </span>
+          </button>
+        ))}
+      </div>
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Orders" value={num(summary.orders)} icon={ShoppingBag} hint={filtersActive || tab !== 'all' ? 'Matching current filters' : 'All orders'} />
+        <StatCard label={orderType === 'bulk' ? 'Bulk Orders' : orderType === 'website' ? 'Website Orders' : 'Orders'} value={num(summary.orders)} icon={orderType === 'bulk' ? Boxes : ShoppingBag} hint={filtersActive || tab !== 'all' ? 'Matching current filters' : orderType === 'bulk' ? 'Wholesale / B2B orders' : orderType === 'website' ? 'Online storefront orders' : 'Website & bulk orders'} />
         <StatCard label="Revenue" value={inr(summary.revenue)} icon={IndianRupee} tone="blue" hint="Excludes cancelled & returned" />
         <StatCard label="Pending" value={num(summary.pending)} icon={Clock} tone="amber" hint="Awaiting confirmation" onClick={() => setParam('status', 'Pending')} />
         <StatCard label="Avg. Order Value" value={inr(summary.aov)} icon={TrendingUp} tone="purple" hint="Per revenue order" />
@@ -156,10 +226,10 @@ export default function OrderList() {
       <Card bodyClassName="p-0">
         <Tabs tabs={tabs} value={tab} onChange={(v) => { setParam('status', v); setSelected([]) }} className="px-2" />
         <div className="flex flex-col gap-3 border-b border-line p-4">
-          <SearchInput value={q} onChange={(v) => setParam('q', v)} placeholder="Search order ID, customer or phone" className="md:max-w-sm" />
+          <SearchInput value={q} onChange={(v) => setParam('q', v)} placeholder="Search order ID, customer, business or phone" className="md:max-w-sm" />
           <div className="flex flex-wrap gap-2">
             <FilterSelect label="Payment status" value={pay} onChange={(v) => setParam('payment', v)} allLabel="All Payments" options={PAYMENT_STATUSES} />
-            <FilterSelect label="Payment method" value={method} onChange={(v) => setParam('method', v)} allLabel="All Methods" options={PAYMENT_METHODS} />
+            <FilterSelect label="Payment method" value={method} onChange={(v) => setParam('method', v)} allLabel="All Methods" options={paymentMethodOptions} />
             <FilterSelect label="Branch" value={branch} onChange={(v) => setParam('branch', v)} allLabel="All Branches" options={db.branches.map((b) => ({ value: b.id, label: b.name }))} />
             <DateRangeFilter value={range} onChange={setRange} presets={PRESETS} />
             {filtersActive && <Button variant="ghost" size="sm" icon={X} className="h-9" onClick={() => setParams((p) => { ['q', 'payment', 'method', 'branch', 'range', 'from', 'to'].forEach((k) => p.delete(k)); return p }, { replace: true })}>Clear</Button>}
@@ -180,6 +250,15 @@ export default function OrderList() {
       </Card>
 
       <UpdateStatusModal open={!!statusFor} order={statusFor?.order} initialStatus={statusFor?.status} onClose={() => setStatusFor(null)} />
+      <BulkOrderModal
+        open={bulkOpen}
+        initialEnquiryId={enquiryParam}
+        onClose={closeBulkModal}
+        onCreated={(created) => {
+          setParam('type', 'bulk')
+          if (created?.id) navigate(`/orders/${created.id}`)
+        }}
+      />
     </>
   )
 }

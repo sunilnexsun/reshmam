@@ -3,13 +3,13 @@ import { useForm } from 'react-hook-form'
 import { Button, DemoNote, Field, Input, Modal, Textarea, useConfirm, useToast } from '@admin/_components/ui'
 import { recordOrderRefund } from '@admin/_lib/orderActions'
 import { inr } from '@admin/_lib/format'
-import { isCod, refundable } from './orderUtils'
+import { isManualPayment, refundable } from './orderUtils'
 
 export default function RefundModal({ open, order, onClose }) {
   const toast = useToast()
   const confirm = useConfirm()
   const max = order ? refundable(order) : 0
-  const cod = order ? isCod(order) : false
+  const manual = order ? isManualPayment(order) : false
   const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm()
   useEffect(() => {
     if (open && order) reset({ amount: refundable(order), reason: '', reference: '' })
@@ -18,13 +18,13 @@ export default function RefundModal({ open, order, onClose }) {
   const onSubmit = async (v) => {
     const amount = Number(v.amount)
     const ok = await confirm({ title: 'Record refund?', tone: 'primary', confirmText: 'Record Refund',
-      message: cod
+      message: manual
         ? `Record a manual refund of ${inr(amount, true)} for ${order.number}. Pay the customer by cash or bank transfer yourself — nothing is sent from this panel.`
         : `Record a refund of ${inr(amount, true)} for ${order.number}. It will stay "Pending gateway" until the backend processes it through Cashfree.` })
     if (!ok) return
     try {
       recordOrderRefund(order.id, { amount, reason: v.reason, reference: v.reference })
-      toast.success(cod ? `Manual refund of ${inr(amount, true)} recorded` : `Refund of ${inr(amount, true)} recorded · pending gateway`)
+      toast.success(manual ? `Manual refund of ${inr(amount, true)} recorded` : `Refund of ${inr(amount, true)} recorded · pending gateway`)
       onClose()
     } catch (e) { toast.error(e.message) }
   }
@@ -34,8 +34,8 @@ export default function RefundModal({ open, order, onClose }) {
     <Modal open={open} onClose={onClose} title="Record Refund" subtitle={`${order.number} · paid ${inr(order.total, true)} via ${order.paymentMethod}`}
       footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" form="refund-form" loading={isSubmitting}>Record Refund</Button></>}>
       <form id="refund-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-        {cod ? (
-          <DemoNote>This is a <b>Cash on Delivery</b> order, so there is no online payment to reverse. The refund is recorded as <b>Manual</b> — hand over the cash or make a bank/UPI transfer yourself and note its reference below.</DemoNote>
+        {manual ? (
+          <DemoNote>This order was paid via <b>{order.paymentMethod}</b>, so there is no online gateway payment to reverse. The refund is recorded as <b>Manual</b> — hand over the cash or make a bank/UPI transfer yourself and note its reference below.</DemoNote>
         ) : (
           <DemoNote><b>No money is moved from this panel.</b> The refund is saved as <b>“Pending gateway”</b>. Once the backend is connected it must call the Cashfree Refunds API for payment <code className="font-mono">{order.paymentId || '—'}</code> and mark the refund Processed after Cashfree confirms it.</DemoNote>
         )}
@@ -48,7 +48,7 @@ export default function RefundModal({ open, order, onClose }) {
         <Field label="Reason" required htmlFor="rf-reason" error={errors.reason}>
           <Textarea id="rf-reason" rows={2} placeholder="e.g. Bottle damaged in transit" error={errors.reason} {...register('reason', { required: 'Reason is required', minLength: { value: 3, message: 'Reason is too short' } })} />
         </Field>
-        {cod && (
+        {manual && (
           <Field label="Payment Reference" hint="Optional — UPI / bank transaction ID or cash receipt no." htmlFor="rf-ref">
             <Input id="rf-ref" {...register('reference')} />
           </Field>

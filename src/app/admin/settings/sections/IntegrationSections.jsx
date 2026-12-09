@@ -134,21 +134,21 @@ export function DangerZone() {
 export function ShiprocketSettings({ canEdit }) {
   const db = useDb()
   const toast = useToast()
-  const ship = db.settings?.shipping || { freeThreshold: 1499, tamilNaduFee: 60, restOfIndiaFee: 120, dispatchDays: '1–2 working days', pickupAvailable: true }
+  const ship = db.settings?.shipping || { freeThreshold: 1500, tamilNaduFee: 60, restOfIndiaFee: 120, dispatchDays: '1–2 working days', pickupAvailable: true }
   const sr = db.settings?.shiprocket || {
     enabled: true,
     pickupLocation: 'Primary',
     pickupPincode: db.settings?.company?.pincode || '628502',
-    defaultWeightKg: 1,
-    lengthCm: 18,
-    breadthCm: 14,
+    defaultWeightKg: 1.2,
+    lengthCm: 20,
+    breadthCm: 15,
     heightCm: 12,
-    useLiveRatesAtCheckout: false,
+    useLiveRatesAtCheckout: true,
     autoSyncTracking: true,
   }
   const defaults = {
     ...sr,
-    freeThreshold: Number(ship.freeThreshold ?? 1499),
+    freeThreshold: Number(ship.freeThreshold ?? 1500),
     tamilNaduFee: Number(ship.tamilNaduFee ?? 60),
     restOfIndiaFee: Number(ship.restOfIndiaFee ?? 120),
     dispatchDays: ship.dispatchDays || '1–2 working days',
@@ -445,7 +445,7 @@ export function ShiprocketSettings({ canEdit }) {
             <Field label="Breadth (cm)" htmlFor="sr-brd"><Input id="sr-brd" type="number" min="1" {...register('breadthCm', { valueAsNumber: true })} /></Field>
             <Field label="Height (cm)" htmlFor="sr-hgt"><Input id="sr-hgt" type="number" min="1" {...register('heightCm', { valueAsNumber: true })} /></Field>
           </div>
-          <Field label="Free Shipping Above (₹)" htmlFor="sr-free" hint="Applied within Tamil Nadu">
+          <Field label="Free Shipping Above (₹)" htmlFor="sr-free" hint="Free delivery across PIN codes at or above this order amount">
             <Input id="sr-free" type="number" min="0" {...register('freeThreshold', { valueAsNumber: true })} />
           </Field>
           <Field label="Fallback Dispatch Promise" htmlFor="sr-disp">

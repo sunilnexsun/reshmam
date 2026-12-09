@@ -270,7 +270,8 @@ export async function POST(req: Request) {
       const paymentMethodRaw = String(orderData.paymentMethod || orderData.payment_method || "");
       const paymentStatusRaw = String(orderData.paymentStatus || orderData.payment_status || "Pending");
       const isCod = paymentMethodRaw === "Cash on Delivery";
-      if (!isCod && ["Pending", "Failed"].includes(paymentStatusRaw)) {
+      const isBulk = Boolean(orderData.isBulk || orderData.orderType === "bulk");
+      if (!isCod && !isBulk && ["Pending", "Failed"].includes(paymentStatusRaw)) {
         return NextResponse.json(
           { ok: false, error: "Online payment is still pending. Confirm payment before shipping." },
           { status: 400 },
@@ -298,7 +299,7 @@ export async function POST(req: Request) {
       const lengthCm = Number(body.lengthCm || defaults.lengthCm);
       const breadthCm = Number(body.breadthCm || defaults.breadthCm);
       const heightCm = Number(body.heightCm || defaults.heightCm);
-      const pickupLocation = String(
+      let pickupLocation = String(
         body.pickupLocation || srSettings.pickupLocation || cfg.pickupLocation || "Primary",
       );
 
@@ -340,6 +341,7 @@ export async function POST(req: Request) {
         srOrderId = created.shiprocketOrderId;
         shipmentId = created.shipmentId;
         shipmentStatus = created.shipmentStatus;
+        if (created.pickupLocation) pickupLocation = created.pickupLocation;
         if (created.awbCode) awbCode = created.awbCode;
         if (created.courierName) courierName = created.courierName;
         if (created.courierId) courierId = created.courierId;

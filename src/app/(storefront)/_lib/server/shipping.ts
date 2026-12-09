@@ -55,11 +55,11 @@ export async function getDynamicShippingSettings(): Promise<DynamicShippingSetti
       enabled: shiprocket.enabled !== false,
       pickupLocation: String(shiprocket.pickupLocation || srEnv.pickupLocation || "Primary"),
       pickupPincode: String(shiprocket.pickupPincode || company.pincode || "628502"),
-      defaultWeightKg: Number(shiprocket.defaultWeightKg || 1),
-      lengthCm: Number(shiprocket.lengthCm || 18),
-      breadthCm: Number(shiprocket.breadthCm || 14),
+      defaultWeightKg: Number(shiprocket.defaultWeightKg || 1.2),
+      lengthCm: Number(shiprocket.lengthCm || 20),
+      breadthCm: Number(shiprocket.breadthCm || 15),
       heightCm: Number(shiprocket.heightCm || 12),
-      useLiveRatesAtCheckout: Boolean(shiprocket.useLiveRatesAtCheckout),
+      useLiveRatesAtCheckout: shiprocket.useLiveRatesAtCheckout !== false,
       autoSyncTracking: shiprocket.autoSyncTracking !== false,
     },
   };
@@ -83,9 +83,17 @@ export interface ShippingQuote {
   freeShippingApplied: boolean;
   freeThreshold: number;
   estimatedDelivery: string;
+  courierId?: number;
   courierName?: string;
   codAvailable: boolean;
   weightKg: number;
+  packageMetrics?: {
+    weightKg: number;
+    lengthCm: number;
+    breadthCm: number;
+    heightCm: number;
+    boxes: number;
+  };
   couriers?: CourierRateOption[];
 }
 
@@ -94,6 +102,7 @@ export async function quoteCheckoutShipping(params: {
   state?: string;
   subtotal: number;
   cod?: boolean;
+  courierId?: number;
   items?: { size?: string; variant_label?: string; qty?: number; quantity?: number }[];
   weightKg?: number;
 }): Promise<ShippingQuote> {
@@ -107,7 +116,7 @@ export async function quoteCheckoutShipping(params: {
   });
   const srEnv = await resolveShiprocketConfig();
   const cleanPin = (params.pincode || "").replace(/\D/g, "");
-  const freeShippingApplied = baseFee === 0 && params.subtotal > 0;
+  const freeShippingApplied = params.subtotal >= settings.freeThreshold && params.subtotal > 0;
 
   if (
     srEnv.isConfigured &&
@@ -119,6 +128,9 @@ export async function quoteCheckoutShipping(params: {
         pickupPincode: settings.shiprocket.pickupPincode,
         deliveryPincode: cleanPin,
         weightKg: pkg.weightKg,
+        lengthCm: pkg.lengthCm,
+        breadthCm: pkg.breadthCm,
+        heightCm: pkg.heightCm,
         cod: Boolean(params.cod),
         declaredValue: params.subtotal,
       });
@@ -127,17 +139,21 @@ export async function quoteCheckoutShipping(params: {
         return {
           serviceable: false,
           source: "shiprocket",
-          shippingFee: baseFee,
+          shippingFee: freeShippingApplied ? 0 : baseFee,
           freeShippingApplied,
           freeThreshold: settings.freeThreshold,
           estimatedDelivery: "Not serviceable",
           codAvailable: false,
           weightKg: pkg.weightKg,
+          packageMetrics: pkg,
           couriers: [],
         };
       }
 
-      const chosen = sr.recommendedCourier || sr.cheapestCourier;
+      const chosen =
+        (params.courierId && sr.couriers.find((c) => c.courierId === params.courierId)) ||
+        sr.recommendedCourier ||
+        sr.cheapestCourier;
       const liveFee = chosen ? chosen.totalCharge : baseFee;
       const shippingFee = freeShippingApplied
         ? 0
@@ -156,10 +172,12 @@ export async function quoteCheckoutShipping(params: {
         freeShippingApplied,
         freeThreshold: settings.freeThreshold,
         estimatedDelivery: etdText,
+        courierId: chosen?.courierId,
         courierName: chosen?.name,
         codAvailable: sr.couriers.some((c) => c.codAvailable),
         weightKg: pkg.weightKg,
-        couriers: sr.couriers.slice(0, 5),
+        packageMetrics: pkg,
+        couriers: sr.couriers,
       };
     } catch (err) {
       console.warn("Shiprocket serviceability lookup failed, using store rules:", err);
@@ -169,13 +187,14 @@ export async function quoteCheckoutShipping(params: {
   return {
     serviceable: true,
     source: "store_rules",
-    shippingFee:
-      baseFee ??
-      staticShippingFee(params.subtotal, params.state),
+    shippingFee: freeShippingApplied
+      ? 0
+      : (baseFee ?? staticShippingFee(params.subtotal, params.state)),
     freeShippingApplied,
     freeThreshold: settings.freeThreshold,
     estimatedDelivery: settings.dispatchDays,
     codAvailable: true,
     weightKg: pkg.weightKg,
+    packageMetrics: pkg,
   };
 }

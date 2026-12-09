@@ -87,7 +87,7 @@ export const site = {
    * actually running — the assistant never invents discounts or coupon codes.
    */
   offers: [
-    { title: "Free delivery", text: "Free delivery across Tamil Nadu on orders above ₹1,499." },
+    { title: "Free delivery", text: "Free delivery on orders of ₹1,500 and above." },
     {
       title: "Bulk & wholesale pricing",
       text: "Special rates for bulk orders and retail partnerships — send a bulk enquiry from the Contact page.",
@@ -105,7 +105,7 @@ export const site = {
 
   /** Delivery rules – amounts in rupees. Provisional, set by the business. */
   shipping: {
-    freeThreshold: 1499,
+    freeThreshold: 1500,
     tamilNaduFee: 60,
     restOfIndiaFee: 120,
     homeState: "Tamil Nadu",

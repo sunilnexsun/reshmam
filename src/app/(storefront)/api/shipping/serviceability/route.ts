@@ -8,6 +8,7 @@ const schema = z.object({
   state: z.string().trim().optional(),
   subtotal: z.coerce.number().min(0).default(0),
   cod: z.boolean().optional().default(false),
+  courierId: z.coerce.number().int().positive().optional(),
   weightKg: z.coerce.number().positive().max(200).optional(),
   items: z
     .array(

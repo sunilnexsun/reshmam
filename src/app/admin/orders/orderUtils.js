@@ -20,7 +20,12 @@ const FULFIL = ['Processing', 'Shipped', 'Delivered']
 // Stock is deducted when an order is confirmed and restocked on cancel/return — rules live in the store.
 export { awaitingPayment, willRestock, willDeduct } from '@admin/_lib/store'
 
-export const isCod = (o) => o.paymentMethod === 'Cash on Delivery'
+export const BULK_PAYMENT_METHODS = ['Bank Transfer / NEFT', 'UPI (Direct)', 'Cash / Counter', 'Cash on Delivery']
+export const isBulkOrder = (o) =>
+  Boolean(o?.isBulk || o?.orderType === 'bulk' || o?.source === 'bulk' || String(o?.number || '').startsWith('BLK-'))
+
+export const isCod = (o) => o?.paymentMethod === 'Cash on Delivery'
+export const isManualPayment = (o) => BULK_PAYMENT_METHODS.includes(o?.paymentMethod)
 export const refundable = (o) => Math.max(0, Math.round((o.total - refundedAmount(o)) * 100) / 100)
 /** Money has actually been collected and not fully refunded. */
 export const canRefund = (o) => ['Paid', 'Partially Refunded'].includes(o.paymentStatus) && refundable(o) > 0

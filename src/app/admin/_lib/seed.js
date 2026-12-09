@@ -385,8 +385,8 @@ export function buildSeed(now = Date.now()) {
     notifications: { newOrder: true, lowStock: true, outOfStock: true, newCustomer: false, paymentFailed: true, refundRequest: true, dailySummary: false, channels: { email: true, whatsapp: false, inApp: true } },
     tax: { gstEnabled: true, defaultGst: 5, gstin: '', placeOfSupply: 'Tamil Nadu', invoicePrefix: 'INV-', hsnOnInvoice: true },
     payment: { cashfreeEnabled: true, codEnabled: true, codMaxOrder: 5000 },
-    shipping: { freeThreshold: 1499, tamilNaduFee: 60, restOfIndiaFee: 120, dispatchDays: '1–2 working days', couriers: 'Shiprocket, Professional Couriers, ST Courier, India Post, DTDC', pickupAvailable: true },
-    shiprocket: { enabled: true, pickupLocation: 'Primary', pickupPincode: '628502', defaultWeightKg: 1, lengthCm: 18, breadthCm: 14, heightCm: 12, useLiveRatesAtCheckout: false, autoSyncTracking: true },
+    shipping: { freeThreshold: 1500, tamilNaduFee: 60, restOfIndiaFee: 120, dispatchDays: '1–2 working days', couriers: 'Shiprocket, Professional Couriers, ST Courier, India Post, DTDC', pickupAvailable: true },
+    shiprocket: { enabled: true, pickupLocation: 'Primary', pickupPincode: '628502', defaultWeightKg: 1.2, lengthCm: 20, breadthCm: 15, heightCm: 12, useLiveRatesAtCheckout: true, autoSyncTracking: true },
     users: [
       { id: 'u_1', name: 'Reshmam Admin', email: 'admin@reshmam.com', password: 'Admin@123', role: 'Admin', branchId: 'all', phone: '+91 98765 43210', status: 'Active', lastLogin: '', avatar: '' },
       { id: 'u_2', name: 'Murugan K', email: 'manager@reshmam.com', password: 'Manager@123', role: 'Manager', branchId: 'br_vm', phone: '', status: 'Active', lastLogin: iso(ago(1)), avatar: '' },

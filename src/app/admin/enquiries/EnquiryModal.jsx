@@ -1,22 +1,37 @@
 'use client'
 import { useState } from 'react'
-import { Mail, Phone } from 'lucide-react'
+import { Boxes, MessageCircle, Phone } from 'lucide-react'
 import { Button, Field, InfoList, Modal, Select, StatusBadge, Textarea, useToast } from '@admin/_components/ui'
 import { useAuth } from '@admin/_lib/auth'
 import { dateTime } from '@admin/_lib/format'
+import { useNavigate } from '@admin/_lib/navigation'
 import { updateItem } from '@admin/_lib/store'
 
 export const ENQUIRY_STATUSES = ['New', 'In Progress', 'Resolved', 'Closed']
 
+export function enquiryWhatsAppUrl(enquiry, subjectText) {
+  let digits = String(enquiry?.phone || '').replace(/\D/g, '')
+  if (!digits || digits.length < 10) return ''
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1)
+  if (digits.length === 10) digits = `91${digits}`
+  const subject = subjectText || enquiry?.subjectLabel || enquiry?.subject || 'General Enquiry'
+  const text = `Hi ${enquiry?.name || 'there'}, regarding your RESHMAM ${subject} enquiry.`
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
 export default function EnquiryModal({ enquiry, canManage, onClose }) {
   const toast = useToast()
-  const { user } = useAuth()
+  const navigate = useNavigate()
+  const { can, user } = useAuth()
+  const canCreateBulkOrder = can('orders', 'manage')
   const [status, setStatus] = useState(() => enquiry?.status || 'New')
   const [notes, setNotes] = useState(() => enquiry?.notes || '')
 
   if (!enquiry) return null
 
   const subjectText = enquiry.subjectLabel || enquiry.subject || 'General Enquiry'
+  const isBulk = Boolean(enquiry.isBulk || enquiry.subject === 'bulk-orders' || enquiry.subject === 'retail-partnership')
+  const waUrl = enquiryWhatsAppUrl(enquiry, subjectText)
 
   const handleSave = (e) => {
     e.preventDefault()
@@ -39,13 +54,29 @@ export default function EnquiryModal({ enquiry, canManage, onClose }) {
       size="lg"
       footer={
         <>
-          {enquiry.email && (
-            <a
-              href={`mailto:${enquiry.email}?subject=${encodeURIComponent(`Re: ${subjectText} (${enquiry.id})`)}`}
-              className="mr-auto inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink transition hover:bg-surface"
+          {isBulk && canCreateBulkOrder && (
+            <Button
+              type="button"
+              variant="outline"
+              icon={Boxes}
+              onClick={() => {
+                onClose()
+                navigate(`/orders?type=bulk&enquiryId=${encodeURIComponent(enquiry.id)}`)
+              }}
+              className="mr-auto"
             >
-              <Mail className="h-4 w-4" aria-hidden />
-              Reply by Email
+              Create Bulk Order
+            </Button>
+          )}
+          {waUrl && (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100"
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden />
+              Reply on WhatsApp
             </a>
           )}
           <Button variant="outline" onClick={onClose}>
