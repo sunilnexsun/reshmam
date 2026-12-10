@@ -289,6 +289,42 @@ export interface ServiceabilityResult {
   recommendedCourier: CourierRateOption | null;
   cheapestCourier: CourierRateOption | null;
   couriers: CourierRateOption[];
+  city?: string;
+  state?: string;
+}
+
+function titleCase(str: string): string {
+  const clean = str.trim();
+  if (!clean) return "";
+  if (clean === clean.toUpperCase() || clean === clean.toLowerCase()) {
+    return clean.toLowerCase().replace(/\b\w/g, (ch) => ch.toUpperCase());
+  }
+  return clean;
+}
+
+export async function lookupIndianPincodeLocation(
+  pincode: string,
+): Promise<{ city?: string; state?: string } | null> {
+  const cleanPin = pincode.replace(/\D/g, "").slice(0, 6);
+  if (!/^[1-9]\d{5}$/.test(cleanPin)) return null;
+  try {
+    const res = await fetch(`https://api.postalpincode.in/pincode/${cleanPin}`, {
+      signal: AbortSignal.timeout(2500),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as
+      | Array<{ Status?: string; PostOffice?: Array<{ District?: string; Block?: string; State?: string }> }>
+      | null;
+    const po = data?.[0]?.Status === "Success" ? data[0].PostOffice?.[0] : undefined;
+    if (!po) return null;
+    return {
+      city: po.District ? titleCase(po.District) : po.Block ? titleCase(po.Block) : undefined,
+      state: po.State ? titleCase(po.State) : undefined,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function checkServiceability(params: {
@@ -347,6 +383,9 @@ export async function checkServiceability(params: {
 
   const recommendedCourier = (recId && couriers.find((c) => c.courierId === recId)) || couriers[0] || null;
   const cheapestCourier = couriers[0] || null;
+  const firstRow = list[0];
+  const rawCity = typeof firstRow?.city === "string" ? titleCase(firstRow.city) : "";
+  const rawState = typeof firstRow?.state === "string" ? titleCase(firstRow.state) : "";
 
   return {
     serviceable: couriers.length > 0,
@@ -354,6 +393,8 @@ export async function checkServiceability(params: {
     recommendedCourier,
     cheapestCourier,
     couriers,
+    ...(rawCity ? { city: rawCity } : {}),
+    ...(rawState ? { state: rawState } : {}),
   };
 }
 

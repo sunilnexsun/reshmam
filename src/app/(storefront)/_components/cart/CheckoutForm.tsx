@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Banknote, CheckCircle2, CreditCard, Info, Loader2, Lock, LogIn, Truck } from "lucide-react";
 import { useCartLines } from "./useCartLines";
-import { OrderSummary, type CourierOptionView } from "./CartView";
+import { OrderSummary } from "./CartView";
 import { estimatePackageMetrics } from "@/lib/packaging";
 import { checkoutSchema, fieldErrors, indianStates } from "@storefront/_lib/validation";
 import { formatINR } from "@storefront/_lib/pricing";
@@ -70,6 +70,8 @@ export function CheckoutForm() {
   // Signed in: details are prefilled from the account, and the order is linked to it.
   const { user, profile, loading: accountLoading } = useCustomer();
   const { open: openSignIn } = useSignInDialog();
+  const [city, setCity] = useState<string>("");
+  const cityTouchedRef = useRef(false);
   const [state, setState] = useState<string>(site.shipping.homeState);
   const [pincode, setPincode] = useState<string>("");
   const [deliveryQuote, setDeliveryQuote] = useState<{
@@ -80,13 +82,12 @@ export function CheckoutForm() {
     freeShippingApplied?: boolean;
     freeThreshold?: number;
     estimatedDelivery?: string;
-    courierId?: number;
+    city?: string;
+    state?: string;
     courierName?: string;
     codAvailable?: boolean;
-    couriers?: CourierOptionView[];
     error?: string;
   }>({ checking: false });
-  const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null);
   const [method, setMethod] = useState<"online" | "cod">("online");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -108,14 +109,6 @@ export function CheckoutForm() {
       .then((s: { ordering: boolean; onlinePayments: boolean; codEnabled?: boolean; codMaxOrder?: number }) => {
         setStatus(s);
         if (!s.onlinePayments && s.codEnabled !== false) setMethod("cod");
-        try {
-          const savedPin = sessionStorage.getItem("reshmam_pin") || "";
-          if (/^[1-9]\d{5}$/.test(savedPin)) setPincode((prev) => prev || savedPin);
-          const savedCourier = Number(sessionStorage.getItem("reshmam_courier") || 0);
-          if (savedCourier > 0) setSelectedCourierId((prev) => prev ?? savedCourier);
-        } catch {
-          // Ignore storage error
-        }
       })
       .catch(() => setStatus({ ordering: false, onlinePayments: false, codEnabled: true }));
   }, []);
@@ -124,20 +117,17 @@ export function CheckoutForm() {
     () => estimatePackageMetrics(lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity }))),
     [lines],
   );
-  const activeCourier = useMemo(() => {
-    const list = deliveryQuote.couriers || [];
-    if (!list.length) return null;
-    const chosenId = selectedCourierId ?? deliveryQuote.courierId;
-    return (chosenId ? list.find((c) => c.courierId === chosenId) : null) || list[0];
-  }, [deliveryQuote.couriers, deliveryQuote.courierId, selectedCourierId]);
+  const itemsKey = useMemo(
+    () => JSON.stringify(lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity }))),
+    [lines],
+  );
 
-  const effectiveShippingFee = deliveryQuote.freeShippingApplied
-    ? 0
-    : (activeCourier?.totalCharge ?? deliveryQuote.shippingFee);
-  const effectiveEta = activeCourier?.estimatedDays
-    ? `${activeCourier.estimatedDays} days${activeCourier.etd ? ` (by ${activeCourier.etd})` : ""}`
-    : deliveryQuote.estimatedDelivery;
-  const effectiveCourierName = activeCourier?.name ?? deliveryQuote.courierName;
+  const freeShippingThreshold = deliveryQuote.freeThreshold ?? site.shipping.freeThreshold;
+  const effectiveShippingFee =
+    subtotal >= freeShippingThreshold || deliveryQuote.freeShippingApplied
+      ? 0
+      : deliveryQuote.shippingFee;
+  const effectiveEta = deliveryQuote.estimatedDelivery;
 
   const estimatedTotal = Math.max(0, subtotal - (appliedCoupon?.discount ?? 0) + (effectiveShippingFee ?? 0));
   const codOverLimit = Boolean(status?.codMaxOrder && status.codMaxOrder > 0 && estimatedTotal > status.codMaxOrder);
@@ -179,6 +169,7 @@ export function CheckoutForm() {
     const pin = pincode.replace(/\D/g, "");
     if (!/^[1-9]\d{5}$/.test(pin)) return;
     let active = true;
+    const reqItems = JSON.parse(itemsKey) as { variant_label: string; quantity: number }[];
     const timer = setTimeout(() => {
       setDeliveryQuote((prev) => ({ ...prev, checking: true, error: undefined }));
       fetch("/api/shipping/serviceability", {
@@ -186,10 +177,9 @@ export function CheckoutForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pincode: pin,
-          state,
           subtotal,
           cod: method === "cod",
-          items: lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity })),
+          items: reqItems,
         }),
       })
         .then((r) => r.json().catch(() => ({})))
@@ -197,6 +187,12 @@ export function CheckoutForm() {
           if (!active) return;
           if (data.ok && data.quote) {
             setDeliveryQuote({ checking: false, ...data.quote });
+            if (data.quote.city && !cityTouchedRef.current) {
+              setCity(data.quote.city);
+            }
+            if (data.quote.state && (indianStates as readonly string[]).includes(data.quote.state)) {
+              setState(data.quote.state);
+            }
           } else {
             setDeliveryQuote({ checking: false, error: data.error || "Could not verify PIN code delivery." });
           }
@@ -204,12 +200,12 @@ export function CheckoutForm() {
         .catch(() => {
           if (active) setDeliveryQuote({ checking: false });
         });
-    }, 300);
+    }, 250);
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [pincode, state, subtotal, method, lines]);
+  }, [pincode, subtotal, method, itemsKey]);
 
   async function applyCoupon() {
     const code = couponInput.trim().toUpperCase();
@@ -292,7 +288,6 @@ export function CheckoutForm() {
         pincode: g("address.pincode"),
       },
       paymentMethod: effectiveMethod,
-      courierId: activeCourier?.courierId || undefined,
       couponCode: appliedCoupon?.code || undefined,
       items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
     };
@@ -300,7 +295,21 @@ export function CheckoutForm() {
     if (!parsed.success) {
       const errs = fieldErrors(parsed.error);
       setErrors(errs);
+      setError("Please fill in all required contact and shipping details before continuing to payment.");
       formRef.current?.querySelector<HTMLElement>(`[name="${Object.keys(errs)[0]}"]`)?.focus();
+      return;
+    }
+    if (deliveryQuote.checking) {
+      setError("Please wait while we finish checking delivery for your PIN code.");
+      return;
+    }
+    if (deliveryQuote.serviceable === false) {
+      setErrors((prev) => ({
+        ...prev,
+        "address.pincode": `Delivery is currently unavailable for PIN ${payload.address.pincode}.`,
+      }));
+      setError(`Delivery is currently unavailable for PIN ${payload.address.pincode}. Please enter another PIN code.`);
+      formRef.current?.querySelector<HTMLElement>('[name="address.pincode"]')?.focus();
       return;
     }
     setErrors({});
@@ -497,7 +506,17 @@ export function CheckoutForm() {
             </div>
             <div>
               <label htmlFor="a-city" className="text-sm font-medium">City / Town *</label>
-              <input id="a-city" name="address.city" autoComplete="address-level2" {...field("address.city")} />
+              <input
+                id="a-city"
+                name="address.city"
+                autoComplete="address-level2"
+                {...field("address.city")}
+                value={city}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  cityTouchedRef.current = Boolean(e.target.value.trim());
+                }}
+              />
               {err("address.city")}
             </div>
             <div>
@@ -514,9 +533,6 @@ export function CheckoutForm() {
                   const val = e.target.value.replace(/\D/g, "").slice(0, 6);
                   setPincode(val);
                   if (val.length < 6) setDeliveryQuote({ checking: false });
-                  else {
-                    try { sessionStorage.setItem("reshmam_pin", val); } catch {}
-                  }
                 }}
               />
               {err("address.pincode")}
@@ -529,9 +545,11 @@ export function CheckoutForm() {
                 <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-forest-800">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-600" aria-hidden />
                   <span>
-                    Deliverable · Est. {effectiveEta}
-                    {effectiveCourierName ? ` (${effectiveCourierName})` : ""}
-                    {!deliveryQuote.codAvailable && method === "cod" ? " · COD unavailable for this PIN" : ""}
+                    {deliveryQuote.city || deliveryQuote.state
+                      ? [deliveryQuote.city, deliveryQuote.state].filter(Boolean).join(", ")
+                      : `PIN ${pincode}`}
+                    {effectiveEta ? ` · Est. ${effectiveEta}` : ""}
+                    {!deliveryQuote.codAvailable && effectiveMethod === "cod" ? " · COD unavailable for this PIN" : ""}
                   </span>
                 </p>
               )}
@@ -542,53 +560,6 @@ export function CheckoutForm() {
                 </p>
               )}
             </div>
-            {!deliveryQuote.checking && deliveryQuote.serviceable && deliveryQuote.couriers && deliveryQuote.couriers.length > 0 && (
-              <div className="sm:col-span-2 rounded-lg border border-beige-300 bg-beige-100/35 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-forest-800">
-                  Delivery Options for PIN {pincode} ({deliveryQuote.couriers.length})
-                </p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {deliveryQuote.couriers.map((c) => {
-                    const chosen = activeCourier?.courierId === c.courierId;
-                    return (
-                      <label
-                        key={c.courierId}
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between gap-2 rounded-md border bg-white px-3 py-2 text-xs transition",
-                          chosen ? "border-forest-800 ring-1 ring-forest-800/30" : "border-beige-300 hover:border-forest-800/40",
-                        )}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <input
-                            type="radio"
-                            name="checkoutCourier"
-                            checked={chosen}
-                            onChange={() => {
-                              setSelectedCourierId(c.courierId);
-                              try { sessionStorage.setItem("reshmam_courier", String(c.courierId)); } catch {}
-                            }}
-                            className="accent-forest-800"
-                          />
-                          <span className="min-w-0">
-                            <span className="block truncate font-semibold text-forest-900">{c.name}</span>
-                            <span className="text-[11px] text-ink-soft">
-                              {c.estimatedDays ? `${c.estimatedDays} days` : "Standard"}{c.etd ? ` · by ${c.etd}` : ""}
-                            </span>
-                          </span>
-                        </span>
-                        <span className="shrink-0 font-bold text-forest-900">
-                          {deliveryQuote.freeShippingApplied ? (
-                            <span className="text-leaf-700">Free</span>
-                          ) : (
-                            formatINR(c.totalCharge)
-                          )}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
             <div className="sm:col-span-2">
               <label htmlFor="a-state" className="text-sm font-medium">State *</label>
               <select
@@ -662,14 +633,16 @@ export function CheckoutForm() {
 
       <OrderSummary
         subtotal={subtotal}
-        state={state}
+        city={deliveryQuote.serviceable ? deliveryQuote.city : undefined}
+        state={deliveryQuote.serviceable ? (deliveryQuote.state || state) : undefined}
         discount={appliedCoupon?.discount ?? 0}
         couponCode={appliedCoupon?.code}
         shippingOverride={effectiveShippingFee}
         shippingEta={effectiveEta}
-        courierName={effectiveCourierName}
         freeThreshold={deliveryQuote.freeThreshold}
         packageMetrics={packageMetrics}
+        checkingShipping={deliveryQuote.checking}
+        showDelivery
       >
         <div className="mt-4 border-t border-beige-300 pt-4">
           <label htmlFor="coupon-code-input" className="block text-xs font-semibold uppercase tracking-wider text-forest-800">
@@ -735,6 +708,10 @@ export function CheckoutForm() {
             </li>
           ))}
         </ul>
+        <div className="mt-3 flex items-center justify-between border-t border-beige-300 pt-3 text-base">
+          <span className="font-semibold text-forest-900">Total Payable</span>
+          <span className="font-bold text-forest-900">{formatINR(estimatedTotal)}</span>
+        </div>
         {error && (
           <p role="alert" className="mt-4 flex gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {error}
@@ -742,11 +719,15 @@ export function CheckoutForm() {
         )}
         <button
           type="submit"
-          disabled={busy || orderingOff || status === null || accountLoading}
+          disabled={busy || orderingOff || status === null || accountLoading || deliveryQuote.checking || deliveryQuote.serviceable === false}
           className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-md bg-forest-800 px-6 font-semibold text-white hover:bg-forest-950 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
-          {status === null ? "Checking availability…" : orderingOff ? "Online ordering coming soon" : method === "online" ? "Continue to Payment" : "Place Order"}
+          {status === null
+            ? "Checking availability…"
+            : orderingOff
+              ? "Online ordering coming soon"
+              : `${effectiveMethod === "online" ? "Continue to Payment" : "Place Order"} · ${formatINR(estimatedTotal)}`}
         </button>
         <p className="mt-3 text-center text-xs text-ink-soft">
           Totals are re-calculated securely on our server before payment.

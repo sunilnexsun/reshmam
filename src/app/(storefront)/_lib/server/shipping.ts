@@ -5,9 +5,17 @@ import { site } from "@storefront/_lib/site";
 import {
   checkServiceability,
   estimatePackageMetrics,
+  lookupIndianPincodeLocation,
   resolveShiprocketConfig,
   type CourierRateOption,
 } from "@/lib/shiprocket";
+import { indianStates } from "@storefront/_lib/validation";
+
+function matchIndianState(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const norm = raw.trim().toLowerCase();
+  return indianStates.find((s) => s.toLowerCase() === norm);
+}
 
 export interface DynamicShippingSettings {
   freeThreshold: number;
@@ -83,6 +91,8 @@ export interface ShippingQuote {
   freeShippingApplied: boolean;
   freeThreshold: number;
   estimatedDelivery: string;
+  city?: string;
+  state?: string;
   courierId?: number;
   courierName?: string;
   codAvailable: boolean;
@@ -135,6 +145,14 @@ export async function quoteCheckoutShipping(params: {
         declaredValue: params.subtotal,
       });
 
+      let city = sr.city;
+      let resolvedState = matchIndianState(sr.state);
+      if (!city || !resolvedState) {
+        const postal = await lookupIndianPincodeLocation(cleanPin);
+        if (!city && postal?.city) city = postal.city;
+        if (!resolvedState && postal?.state) resolvedState = matchIndianState(postal.state);
+      }
+
       if (!sr.serviceable) {
         return {
           serviceable: false,
@@ -143,6 +161,8 @@ export async function quoteCheckoutShipping(params: {
           freeShippingApplied,
           freeThreshold: settings.freeThreshold,
           estimatedDelivery: "Not serviceable",
+          ...(city ? { city } : {}),
+          ...(resolvedState ? { state: resolvedState } : {}),
           codAvailable: false,
           weightKg: pkg.weightKg,
           packageMetrics: pkg,
@@ -150,10 +170,7 @@ export async function quoteCheckoutShipping(params: {
         };
       }
 
-      const chosen =
-        (params.courierId && sr.couriers.find((c) => c.courierId === params.courierId)) ||
-        sr.recommendedCourier ||
-        sr.cheapestCourier;
+      const chosen = sr.cheapestCourier || sr.recommendedCourier;
       const liveFee = chosen ? chosen.totalCharge : baseFee;
       const shippingFee = freeShippingApplied
         ? 0
@@ -172,27 +189,34 @@ export async function quoteCheckoutShipping(params: {
         freeShippingApplied,
         freeThreshold: settings.freeThreshold,
         estimatedDelivery: etdText,
+        ...(city ? { city } : {}),
+        ...(resolvedState ? { state: resolvedState } : {}),
         courierId: chosen?.courierId,
         courierName: chosen?.name,
         codAvailable: sr.couriers.some((c) => c.codAvailable),
         weightKg: pkg.weightKg,
         packageMetrics: pkg,
-        couriers: sr.couriers,
       };
     } catch (err) {
       console.warn("Shiprocket serviceability lookup failed, using store rules:", err);
     }
   }
 
+  const postal = /^[1-9]\d{5}$/.test(cleanPin) ? await lookupIndianPincodeLocation(cleanPin) : null;
+  const resolvedState = matchIndianState(postal?.state);
+  const effectiveBaseFee = ruleBasedShippingFee(params.subtotal, resolvedState ?? params.state, settings);
+
   return {
     serviceable: true,
     source: "store_rules",
     shippingFee: freeShippingApplied
       ? 0
-      : (baseFee ?? staticShippingFee(params.subtotal, params.state)),
+      : (effectiveBaseFee ?? staticShippingFee(params.subtotal, resolvedState ?? params.state)),
     freeShippingApplied,
     freeThreshold: settings.freeThreshold,
     estimatedDelivery: settings.dispatchDays,
+    ...(postal?.city ? { city: postal.city } : {}),
+    ...(resolvedState ? { state: resolvedState } : {}),
     codAvailable: true,
     weightKg: pkg.weightKg,
     packageMetrics: pkg,

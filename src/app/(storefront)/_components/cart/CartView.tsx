@@ -2,33 +2,21 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { CheckCircle2, Loader2, MapPin, Minus, Package, Plus, ShoppingBag, Trash2, Truck } from "lucide-react";
+import { Minus, Package, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useCartLines } from "./useCartLines";
 import { cart } from "@storefront/_lib/store";
-import { formatINR, shippingFee } from "@storefront/_lib/pricing";
+import { formatINR } from "@storefront/_lib/pricing";
 import { site } from "@storefront/_lib/site";
 import { variantImage } from "@storefront/_lib/products";
-import { estimatePackageMetrics, type PackageMetrics } from "@/lib/packaging";
-import { ButtonLink, cn } from "@storefront/_components/ui/primitives";
+import type { PackageMetrics } from "@/lib/packaging";
+import { ButtonLink } from "@storefront/_components/ui/primitives";
 import { toast } from "@storefront/_components/ui/Toaster";
 import { useCustomer } from "@storefront/_lib/customer-auth";
 import { useSignInDialog } from "@storefront/_components/account/SignInDialogProvider";
 
-export type CourierOptionView = {
-  courierId: number;
-  name: string;
-  freightCharge: number;
-  codCharges: number;
-  totalCharge: number;
-  estimatedDays: string;
-  etd: string;
-  isSurface: boolean;
-  codAvailable: boolean;
-};
-
 export function OrderSummary({
   subtotal,
+  city,
   state,
   discount = 0,
   couponCode,
@@ -37,9 +25,12 @@ export function OrderSummary({
   courierName,
   freeThreshold,
   packageMetrics,
+  showDelivery = false,
+  checkingShipping = false,
   children,
 }: {
   subtotal: number;
+  city?: string;
   state?: string;
   discount?: number;
   couponCode?: string;
@@ -48,13 +39,23 @@ export function OrderSummary({
   courierName?: string;
   freeThreshold?: number;
   packageMetrics?: PackageMetrics;
+  showDelivery?: boolean;
+  checkingShipping?: boolean;
   children?: React.ReactNode;
 }) {
   const threshold = freeThreshold ?? site.shipping.freeThreshold;
   const freeEligible = subtotal >= threshold && subtotal > 0;
-  const shipping = freeEligible ? 0 : (shippingOverride ?? shippingFee(subtotal, state));
+  const hasQuote = typeof shippingOverride === "number";
+  const shipping = showDelivery
+    ? freeEligible
+      ? 0
+      : hasQuote
+        ? shippingOverride
+        : 0
+    : 0;
   const remaining = threshold - subtotal;
   const total = Math.max(0, subtotal - discount + shipping);
+  const locationLabel = city && state ? `${city}, ${state}` : city || state;
   return (
     <aside aria-label="Order summary" className="h-fit rounded-xl border border-beige-300/80 bg-white p-6 shadow-card lg:sticky lg:top-28">
       <h2 className="font-serif text-2xl font-bold text-forest-800">Order Summary</h2>
@@ -69,13 +70,21 @@ export function OrderSummary({
             <dd>−{formatINR(discount)}</dd>
           </div>
         )}
-        <div className="flex justify-between">
-          <dt className="text-ink-soft">
-            Delivery{state ? ` (${state})` : freeEligible ? " (Free)" : ""}
-          </dt>
-          <dd className="font-medium">{shipping === 0 ? "Free" : formatINR(shipping)}</dd>
-        </div>
-        {shippingEta && (
+        {showDelivery && (
+          <div className="flex justify-between gap-2">
+            <dt className="text-ink-soft">
+              Delivery{locationLabel ? ` (${locationLabel})` : freeEligible ? " (Free)" : ""}
+            </dt>
+            <dd className="shrink-0 font-medium">
+              {freeEligible || (hasQuote && shipping === 0)
+                ? "Free"
+                : checkingShipping
+                  ? "Calculating…"
+                  : formatINR(shipping)}
+            </dd>
+          </div>
+        )}
+        {showDelivery && shippingEta && (
           <div className="flex justify-between text-xs text-ink-soft">
             <dt>Estimated delivery</dt>
             <dd className="text-right font-medium text-forest-900">
@@ -83,7 +92,7 @@ export function OrderSummary({
             </dd>
           </div>
         )}
-        {packageMetrics && (
+        {showDelivery && packageMetrics && (
           <div className="flex justify-between gap-2 text-xs text-ink-soft">
             <dt className="inline-flex items-center gap-1">
               <Package className="h-3.5 w-3.5 shrink-0" aria-hidden /> Parcel
@@ -104,11 +113,13 @@ export function OrderSummary({
         </p>
       ) : freeEligible ? (
         <p className="mt-3 rounded-md bg-leaf-100 px-3 py-2 text-xs font-medium text-forest-900">
-          Free delivery applied on your order of {formatINR(threshold)}+.
+          Free delivery unlocked on your order of {formatINR(threshold)}+.
         </p>
       ) : null}
       <p className="mt-3 text-xs text-ink-soft">
-        Prices include taxes. Final delivery charges are confirmed by PIN code at checkout.
+        {showDelivery
+          ? "Prices include taxes. Delivery charge is based on your PIN code."
+          : "Prices include taxes. Delivery charge will be calculated at checkout based on your PIN code."}
       </p>
       {children}
     </aside>
@@ -119,83 +130,6 @@ export function CartView() {
   const { lines, subtotal } = useCartLines();
   const { user, loading } = useCustomer();
   const { open: openSignIn } = useSignInDialog();
-  const [pinInput, setPinInput] = useState("");
-  const [checkingPin, setCheckingPin] = useState(false);
-  const [selectedCourierId, setSelectedCourierId] = useState<number | null>(null);
-  const [pinQuote, setPinQuote] = useState<{
-    checkedPin: string;
-    serviceable?: boolean;
-    shippingFee?: number;
-    freeThreshold?: number;
-    freeShippingApplied?: boolean;
-    estimatedDelivery?: string;
-    courierId?: number;
-    courierName?: string;
-    couriers?: CourierOptionView[];
-    error?: string;
-  } | null>(null);
-
-  const packageMetrics = useMemo(
-    () => estimatePackageMetrics(lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity }))),
-    [lines],
-  );
-
-  const activeCourier = useMemo(() => {
-    const list = pinQuote?.couriers || [];
-    if (!list.length) return null;
-    const chosenId = selectedCourierId ?? pinQuote?.courierId;
-    return (chosenId ? list.find((c) => c.courierId === chosenId) : null) || list[0];
-  }, [pinQuote, selectedCourierId]);
-
-  const activeFee = pinQuote?.serviceable
-    ? pinQuote.freeShippingApplied
-      ? 0
-      : (activeCourier?.totalCharge ?? pinQuote.shippingFee)
-    : undefined;
-  const activeEta = activeCourier?.estimatedDays
-    ? `${activeCourier.estimatedDays} days${activeCourier.etd ? ` (by ${activeCourier.etd})` : ""}`
-    : pinQuote?.estimatedDelivery;
-
-  async function checkPinDelivery(e?: React.FormEvent) {
-    e?.preventDefault();
-    const clean = pinInput.replace(/\D/g, "").slice(0, 6);
-    if (!/^[1-9]\d{5}$/.test(clean)) {
-      setPinQuote({ checkedPin: clean, error: "Enter a valid 6-digit Indian PIN code." });
-      return;
-    }
-    setCheckingPin(true);
-    try {
-      const res = await fetch("/api/shipping/serviceability", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pincode: clean,
-          subtotal,
-          cod: false,
-          items: lines.map((l) => ({ variant_label: l.variant.label, quantity: l.quantity })),
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok && data.quote) {
-        const q = data.quote;
-        setPinQuote({ checkedPin: clean, ...q });
-        const defId = q.courierId || q.couriers?.[0]?.courierId || null;
-        setSelectedCourierId(defId);
-        try {
-          sessionStorage.setItem("reshmam_pin", clean);
-          if (defId) sessionStorage.setItem("reshmam_courier", String(defId));
-        } catch {
-          // Ignore storage error
-        }
-      } else {
-        setPinQuote({ checkedPin: clean, error: data.error || "Could not check delivery for this PIN code." });
-      }
-    } catch {
-      setPinQuote({ checkedPin: clean, error: "Could not reach delivery calculator. Please try again." });
-    } finally {
-      setCheckingPin(false);
-    }
-  }
 
   if (!loading && !user && !lines.length) {
     return (
@@ -304,111 +238,7 @@ export function CartView() {
           </button>
         </div>
       </div>
-      <OrderSummary
-        subtotal={subtotal}
-        shippingOverride={activeFee}
-        shippingEta={activeEta}
-        courierName={activeCourier?.name || pinQuote?.courierName}
-        freeThreshold={pinQuote?.freeThreshold}
-        packageMetrics={packageMetrics}
-      >
-        <div className="mt-4 border-t border-beige-300 pt-4">
-          <label htmlFor="cart-pincode" className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-forest-800">
-            <MapPin className="h-3.5 w-3.5" aria-hidden /> Check Delivery by PIN Code
-          </label>
-          <form onSubmit={checkPinDelivery} className="mt-2 flex gap-2">
-            <input
-              id="cart-pincode"
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={pinInput}
-              onChange={(e) => {
-                const clean = e.target.value.replace(/\D/g, "").slice(0, 6);
-                setPinInput(clean);
-                if (clean.length < 6 && pinQuote) setPinQuote(null);
-              }}
-              placeholder="Enter 6-digit PIN"
-              className="min-w-0 flex-1 rounded-md border border-beige-300 bg-white px-3 py-2 text-sm focus:border-forest-800 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={checkingPin}
-              className="inline-flex items-center gap-1 rounded-md bg-forest-800 px-3.5 py-2 text-sm font-semibold text-white hover:bg-forest-950 disabled:opacity-50"
-            >
-              {checkingPin ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Check"}
-            </button>
-          </form>
-
-          {pinQuote?.error && (
-            <p role="alert" className="mt-2 text-xs font-medium text-red-700">{pinQuote.error}</p>
-          )}
-          {pinQuote && !pinQuote.error && pinQuote.serviceable === false && (
-            <p role="alert" className="mt-2 flex items-start gap-1.5 text-xs font-medium text-red-700">
-              <Truck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              Delivery unavailable for PIN {pinQuote.checkedPin}.
-            </p>
-          )}
-          {pinQuote && !pinQuote.error && pinQuote.serviceable && (
-            <div className="mt-2.5 space-y-2">
-              {pinQuote.couriers && pinQuote.couriers.length > 0 ? (
-                <div className="space-y-1.5">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
-                    Delivery Options for PIN {pinQuote.checkedPin} ({pinQuote.couriers.length})
-                  </p>
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
-                    {pinQuote.couriers.map((c) => {
-                      const chosen = activeCourier?.courierId === c.courierId;
-                      return (
-                        <label
-                          key={c.courierId}
-                          className={cn(
-                            "flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition",
-                            chosen ? "border-forest-800 bg-leaf-100/60" : "border-beige-300 bg-white hover:bg-beige-100/40",
-                          )}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <input
-                              type="radio"
-                              name="cartCourier"
-                              checked={chosen}
-                              onChange={() => {
-                                setSelectedCourierId(c.courierId);
-                                try { sessionStorage.setItem("reshmam_courier", String(c.courierId)); } catch {}
-                              }}
-                              className="accent-forest-800"
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate font-semibold text-forest-900">{c.name}</span>
-                              <span className="text-[11px] text-ink-soft">
-                                {c.estimatedDays ? `${c.estimatedDays} days` : "Standard"}{c.etd ? ` · by ${c.etd}` : ""}
-                              </span>
-                            </span>
-                          </span>
-                          <span className="shrink-0 font-bold text-forest-900">
-                            {pinQuote.freeShippingApplied ? (
-                              <span className="text-leaf-700">Free</span>
-                            ) : (
-                              formatINR(c.totalCharge)
-                            )}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <p className="flex items-start gap-1.5 text-xs font-medium text-forest-800">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-leaf-600" aria-hidden />
-                  <span>
-                    Deliverable to {pinQuote.checkedPin} · {pinQuote.freeShippingApplied ? "Free delivery" : formatINR(pinQuote.shippingFee || 0)}
-                    {pinQuote.estimatedDelivery ? ` · ${pinQuote.estimatedDelivery}` : ""}
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
-        </div>
+      <OrderSummary subtotal={subtotal}>
         {!loading && !user ? (
           <button
             type="button"
