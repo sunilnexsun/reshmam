@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import type { StoryVideo } from "@storefront/_lib/server/content";
+import { firstFrameSrc } from "@storefront/_lib/video-preview";
 
 export function HomeStoryPreview({ video }: { video: StoryVideo | null }) {
   if (!video || !video.videoUrl) {
@@ -45,7 +46,8 @@ export function HomeStoryPreview({ video }: { video: StoryVideo | null }) {
         />
       ) : (
         <video
-          src={video.videoUrl}
+          src={video.posterUrl ? video.videoUrl : firstFrameSrc(video.videoUrl)}
+          poster={video.posterUrl}
           controls
           playsInline
           preload="metadata"
