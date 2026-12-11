@@ -41,7 +41,7 @@ export function AdminLayout({ children }) {
         <main className="mx-auto w-full max-w-[1500px] min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {allowed ? children : <EmptyState icon={ShieldAlert} title="You don't have access to this page" text="Ask an administrator to update your role permissions in Settings → Roles & Permissions." />}
         </main>
-        <footer className="no-print border-t border-line px-4 py-4 text-center text-xs text-muted sm:px-6">© {new Date().getFullYear()} RESHMAM · Admin Panel · Designed & Developed by Nexsun Tech Solutionz</footer>
+        <footer className="no-print border-t border-line px-4 py-4 text-center text-xs text-muted sm:px-6">© {new Date().getFullYear()} RESHMAM · Admin Panel · Designed & Developed by ElevateDigi Technologies</footer>
       </div>
     </div>
   )

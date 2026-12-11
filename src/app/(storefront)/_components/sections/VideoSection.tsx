@@ -12,7 +12,7 @@ export function VideoPlayer({
   aspect = "492 / 182",
 }: {
   url: string | null;
-  poster: string;
+  poster?: string;
   title: string;
   playAt?: { x: number; y: number };
   aspect?: string;
@@ -31,7 +31,7 @@ export function VideoPlayer({
             allowFullScreen
           />
         ) : (
-          <video controls playsInline preload="metadata" poster={poster} className="h-full w-full object-cover">
+          <video controls playsInline preload="metadata" className="h-full w-full object-cover">
             <source src={url} />
             Your browser does not support embedded video.
           </video>
@@ -42,7 +42,9 @@ export function VideoPlayer({
 
   return (
     <figure className="relative overflow-hidden rounded-xl bg-forest-950 shadow-card-hover" style={{ aspectRatio: aspect }}>
-      <Image src={poster} alt={`${title} — video preview image`} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
+      {poster && (
+        <Image src={poster} alt={`${title} — video preview image`} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" />
+      )}
       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" aria-hidden />
       <span
         aria-hidden

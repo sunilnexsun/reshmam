@@ -21,7 +21,7 @@ export const site = {
   copyright: "Copyright © 2026 Reshmam. All Rights Reserved.",
   /** Brand line from the logo, shown in the footer brand section. */
   brandLine: "PURE. TRADITIONAL. TRUSTED.",
-  credit: "Designed & Developed by Nexsun Tech Solutionz",
+  credit: "Designed & Developed by ElevateDigi Technologies",
 
   phone: { display: "+91 97877 22272", tel: "+919787722272" },
   emails: {
