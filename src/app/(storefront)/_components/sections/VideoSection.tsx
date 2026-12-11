@@ -2,6 +2,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { Play } from "lucide-react";
 import { Eyebrow } from "@storefront/_components/ui/primitives";
+import { firstFrameSrc } from "@storefront/_lib/video-preview";
 
 /** Renders a real video when a URL is configured, otherwise a clearly labelled placeholder. */
 export function VideoPlayer({
@@ -31,8 +32,8 @@ export function VideoPlayer({
             allowFullScreen
           />
         ) : (
-          <video controls playsInline preload="metadata" className="h-full w-full object-cover">
-            <source src={url} />
+          <video controls playsInline preload="metadata" poster={poster} className="h-full w-full object-cover">
+            <source src={poster ? url : firstFrameSrc(url)} />
             Your browser does not support embedded video.
           </video>
         )}

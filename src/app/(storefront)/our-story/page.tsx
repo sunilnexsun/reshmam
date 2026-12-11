@@ -75,6 +75,7 @@ export default async function OurStoryPage() {
           video={
             <VideoPlayer
               url={storyProcess?.videoUrl || site.videos.process}
+              poster={storyProcess?.posterUrl}
               title={storyProcess?.title || "Our traditional extraction process"}
               playAt={{ x: 49.2, y: 56.6 }}
             />
@@ -123,6 +124,7 @@ export default async function OurStoryPage() {
           video={
             <VideoPlayer
               url={storyMain?.videoUrl || site.videos.story}
+              poster={storyMain?.posterUrl}
               title={storyMain?.title || "The RESHMAM story"}
               playAt={{ x: 49.4, y: 61 }}
             />
